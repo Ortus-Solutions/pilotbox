@@ -1,0 +1,142 @@
+// prometheus_monitor.bxs
+
+function runPromQuery( required string endpoint, required string promQL ) {
+    return http(arguments.endpoint)
+        // Ensure you pull this from the environment in production!
+        .urlParam("query", arguments.promQL)
+        .asJSON()
+        .send();
+}
+
+// Helper: Check if service is eligible for rebalance
+function canRebalance( required string serviceName, required array excludedServices, required string cooldownFile ) {
+    // 1. Check Exclusion List
+    for (var excluded in arguments.excludedServices) {
+        if (excluded.trim() == arguments.serviceName) {
+            println("⏭️  Skipping '#arguments.serviceName#': Found in PILOTBOX_EXCLUDE_TO_REBALANCE.");
+            return false;
+        }
+    }
+
+    // 2. Check Cooldown File (1 hour)
+    if (fileExists(arguments.cooldownFile)) {
+        var cooldownData = deserializeJSON(fileRead(arguments.cooldownFile));
+
+        if (cooldownData.keyExists(arguments.serviceName)) {
+            var lastRebalance = parseDateTime(cooldownData[arguments.serviceName]);
+            // If it's been less than 60 minutes, skip it
+            if (dateDiff("n", lastRebalance, now()) < 60) {
+                println("⏳ Skipping '#arguments.serviceName#': Cooldown active. (Last run: #dateTimeFormat(lastRebalance, 'HH:nn')#)");
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+// Helper: Record the rebalance time to the JSON file
+function recordCooldown( required string serviceName, required string cooldownFile ) {
+    var cooldownData = {};
+    if (fileExists(arguments.cooldownFile)) {
+        cooldownData = deserializeJSON(fileRead(arguments.cooldownFile));
+    }
+
+    cooldownData[arguments.serviceName] = dateTimeFormat(now(), "iso8601");
+    fileWrite(arguments.cooldownFile, serializeJSON(cooldownData));
+}
+
+function rebalanceService( required string serviceName, required string cooldownFile ) {
+    println("⚠️  Triggering Swarm Rebalance for service: [ #arguments.serviceName# ]...");
+    
+    // Using BoxLang SystemExecute BIF
+    var result = systemExecute( 
+        name = "docker", 
+        arguments = "service update --force #arguments.serviceName#", 
+        timeout = 120 
+    );
+            
+    // Exit code 0 means success
+    if (result.exitCode != 0) {
+        println("❌ Failed to rebalance #arguments.serviceName#. Error: " & result.error);
+    } else {
+        println("✅ Successfully rebalanced! Swarm output: " & result.output);
+        // Record the timestamp so it isn't hit again for an hour
+        recordCooldown(arguments.serviceName, arguments.cooldownFile);
+    }
+}
+
+function checkSwarmMetrics() {
+    // Configuration
+    var prometheusUrl = "http://swarm1.ortuscloud.io:9090/api/v1/query";
+    var dangerMemoryThreshold = 60; // Trigger rebalance > 85%
+    var cooldownFile = expandPath("./rebalance_cooldowns.json");
+
+    // Parse environment variable for exclusions
+    var rawExcluded = server.system.environment.keyExists("PILOTBOX_EXCLUDE_TO_REBALANCE") 
+                        ? server.system.environment.PILOTBOX_EXCLUDE_TO_REBALANCE 
+                        : "";
+    var excludedServices = listToArray(rawExcluded, ",");
+
+    // 1. Get Node Memory
+    var memQuery = "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100";
+    var memResponse = runPromQuery(prometheusUrl, memQuery);
+
+    var highestNode = { "node": "", "mem_percent": -1 };
+
+    if (memResponse.status == "success") {
+        for (var nodeData in memResponse.data.result) {
+            var memVal = round(val(nodeData.value[2]) * 100) / 100;
+            if (memVal > highestNode.mem_percent) {
+                highestNode = { "node": nodeData.metric.instance, "mem_percent": memVal };
+            }
+        }
+    }
+
+    println("Highest Memory Node: " & highestNode.node & " at " & highestNode.mem_percent & "%");
+
+    // 2. Evaluate Danger Zone
+    if (highestNode.mem_percent > dangerMemoryThreshold) {
+        println("🚨 DANGER ZONE: Node is over #dangerMemoryThreshold#% memory!");
+
+        // Use global topk query for services (since cAdvisor and node_exporter use different instance labels)
+        var topMemQuery = "topk(10, sum by (container_label_com_docker_swarm_service_name) (container_memory_working_set_bytes{container_label_com_docker_swarm_service_name!='undefined', container_label_com_docker_swarm_service_name!=''}) / 1024 / 1024)";
+        var topMemResponse = runPromQuery(prometheusUrl, topMemQuery);
+
+        if (topMemResponse.status == "success" && arrayLen(topMemResponse.data.result)) {
+
+            var targetService = "";
+            var targetMemory = 0;
+
+            // Iterate through the top services to find the first eligible one
+            for (var serviceData in topMemResponse.data.result) {
+                var svcName = serviceData.metric.container_label_com_docker_swarm_service_name;
+
+                if (canRebalance(svcName, excludedServices, cooldownFile)) {
+                    targetService = svcName;
+                    targetMemory = round(val(serviceData.value[2]) * 100) / 100;
+                    break; // Stop looking, we found our target
+                }
+            }
+
+            if (len(targetService)) {
+                println("🔎 Identified highest eligible service: #targetService# (#targetMemory# MB)");
+
+                // UNCOMMENT THIS ONCE READY TO ACT:
+                // rebalanceService(targetService, cooldownFile);
+
+            } else {
+                println("⚠️ Node is critical, but all heavy services are either excluded or on cooldown.");
+            }
+
+        } else {
+            println("Could not identify heavy services from Prometheus.");
+        }
+
+    } else {
+        println("✅ Cluster is healthy. No rebalancing required.");
+    }
+}
+
+// Execute the function
+checkSwarmMetrics();
