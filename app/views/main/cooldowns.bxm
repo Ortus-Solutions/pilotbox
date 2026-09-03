@@ -51,5 +51,23 @@
 		</table>
 	</div>
 	<p class="small text-muted mt-3">Source: #encodeForHTML( prc.cooldownFile )#</p>
+
+	<div class="mt-5">
+		<div class="d-flex justify-content-between align-items-center mb-3">
+			<h2 class="h4 mb-0">Configuration</h2>
+			<span class="badge text-bg-secondary">Read-only</span>
+		</div>
+		<div class="table-responsive shadow-sm">
+			<table class="table table-sm table-hover mb-0">
+				<tbody>
+					<tr><th scope="row">Prometheus server</th><td>#encodeForHTML( prc.configuration.prometheusServer )#</td></tr>
+					<tr><th scope="row">Portainer URL</th><td>#encodeForHTML( prc.configuration.portainerUrl )#</td></tr>
+					<tr><th scope="row">Memory threshold</th><td>#encodeForHTML( prc.configuration.dangerMemoryThreshold )#%</td></tr>
+					<tr><th scope="row">Excluded services</th><td>#encodeForHTML( prc.configuration.excludedServices )#</td></tr>
+					<tr><th scope="row">Portainer API token</th><td>#prc.configuration.portainerToken#</td></tr>
+				</tbody>
+			</table>
+		</div>
+	</div>
 </div>
 </bx:output>
