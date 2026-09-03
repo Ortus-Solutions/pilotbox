@@ -1,0 +1,47 @@
+[
+  {
+    "metric": {
+      "container_label_com_docker_swarm_service_name": "stachebox_elasticsearch"
+    },
+    "value": [
+      1788419790.772,
+      "2.97"
+    ]
+  },
+  {
+    "metric": {
+      "container_label_com_docker_swarm_service_name": "www-ortussolutions-com_app"
+    },
+    "value": [
+      1788419790.772,
+      "1.76"
+    ]
+  },
+  {
+    "metric": {
+      "container_label_com_docker_swarm_service_name": "www-timeboxbmp-io_api"
+    },
+    "value": [
+      1788419790.772,
+      "1.61"
+    ]
+  },
+  {
+    "metric": {
+      "container_label_com_docker_swarm_service_name": "supabase_analytics"
+    },
+    "value": [
+      1788419790.772,
+      "0.89"
+    ]
+  },
+  {
+    "metric": {
+      "container_label_com_docker_swarm_service_name": "stachebox_stachebox"
+    },
+    "value": [
+      1788419790.772,
+      "0.75"
+    ]
+  }
+]

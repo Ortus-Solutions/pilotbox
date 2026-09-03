@@ -1,0 +1,366 @@
+[
+  {
+    "CreatedAt": "2024-09-05T21:22:15.127642486Z",
+    "Endpoint": {
+      "Ports": [
+        {
+          "Protocol": "tcp",
+          "PublishMode": "ingress",
+          "PublishedPort": 61661,
+          "TargetPort": 8080
+        }
+      ],
+      "Spec": {
+        "Mode": "vip",
+        "Ports": [
+          {
+            "Protocol": "tcp",
+            "PublishMode": "ingress",
+            "PublishedPort": 61661,
+            "TargetPort": 8080
+          }
+        ]
+      },
+      "VirtualIPs": [
+        {
+          "Addr": "10.0.0.158/24",
+          "NetworkID": "ryu4zrl0kc0l2fk87eoqgx2hf"
+        },
+        {
+          "Addr": "10.0.2.2/24",
+          "NetworkID": "pefeisznhhe7bwsfrxe4pzbtb"
+        },
+        {
+          "Addr": "10.0.3.244/24",
+          "NetworkID": "wrzzbryn6dph38hcwi4le0eur"
+        }
+      ]
+    },
+    "ID": "olkpyva2b3muz6xifomu8ryds",
+    "Portainer": {
+      "ResourceControl": {
+        "Id": 76,
+        "ResourceId": "5_www-ortussolutions-com",
+        "SubResourceIds": [],
+        "Type": 6,
+        "UserAccesses": [],
+        "TeamAccesses": [
+          {
+            "TeamId": 1,
+            "AccessLevel": 1
+          }
+        ],
+        "Public": false,
+        "AdministratorsOnly": false,
+        "System": false
+      }
+    },
+    "Spec": {
+      "EndpointSpec": {
+        "Mode": "vip",
+        "Ports": [
+          {
+            "Protocol": "tcp",
+            "PublishMode": "ingress",
+            "PublishedPort": 61661,
+            "TargetPort": 8080
+          }
+        ]
+      },
+      "Labels": {
+        "com.docker.stack.image": "ghcr.io/ortus-solutions-private/sites-ortussolutions.com/app:snapshot",
+        "com.docker.stack.namespace": "www-ortussolutions-com"
+      },
+      "Mode": {
+        "Replicated": {
+          "Replicas": 2
+        }
+      },
+      "Name": "www-ortussolutions-com_app",
+      "TaskTemplate": {
+        "ContainerSpec": {
+          "Env": [
+            "APPNAME=www.ortussolutions.com",
+            "BOX_SERVER_JVM_ARGS=-XX:+UseG1GC",
+            "BOX_SERVER_JVM_HEAPSIZE=1024",
+            "BXMCP_JON_TOKEN=\u003c\u003cSECRET:BXMCP_JON_TOKEN\u003e\u003e",
+            "BXMCP_LUIS_TOKEN=\u003c\u003cSECRET:BXMCP_LUIS_TOKEN\u003e\u003e",
+            "BXMCP_OSCAR_TOKEN=\u003c\u003cSECRET:BXMCP_OSCAR_TOKEN\u003e\u003e",
+            "CBSTORAGES_ENCRYPTION_KEY=\u003c\u003cSECRET:CBSTORAGES_ENCRYPTION_KEY\u003e\u003e",
+            "CFCONFIG_ADMINPASSWORD=\u003c\u003cSECRET:CFCONFIG_ADMINPASSWORD\u003e\u003e",
+            "CFCONFIG_APPLICATIONTIMEOUT=365,0,0,0",
+            "DB_BUNDLENAME=com.mysql.cj",
+            "DB_BUNDLEVERSION=8.0.19",
+            "DB_CLASS=com.mysql.cj.jdbc.Driver",
+            "DB_DATABASE=ortussolutions",
+            "DB_DRIVER=MySQL",
+            "DB_HOST=db-mysql1.int.ortushq.com",
+            "DB_PASSWORD=\u003c\u003cSECRET:DB_PASSWORD_ORTUSSOLUTIONS\u003e\u003e",
+            "DB_USER=\u003c\u003cSECRET:DB_USER_ORTUSSOLUTIONS\u003e\u003e",
+            "ELASTICSEARCH_HOST=elasticsearch",
+            "ELASTICSEARCH_PASSWORD=\u003c\u003cSECRET:ELASTICSEARCH_PASSWORD\u003e\u003e",
+            "ELASTICSEARCH_PORT=9200",
+            "ELASTICSEARCH_USERNAME=\u003c\u003cSECRET:ELASTICSEARCH_USERNAME\u003e\u003e",
+            "ELASTIC_APM_ENABLE=true",
+            "ELASTIC_APM_ENVIRONMENT=staging",
+            "ELASTIC_APM_SERVER_URL=https://apm-server.ortuscloud.io:8200",
+            "ELASTIC_APM_SERVICE_NAME=www-ortussolutions-com",
+            "ELASTIC_APM_TRANSACTION_IGNORE_URLS=/robots.txt",
+            "ELASTIC_APM_TRANSACTION_SAMPLE_RATE=0.1",
+            "ELASTIC_APM_USE_PATH_AS_TRANSACTION_NAME=true",
+            "ENVIRONMENT=staging",
+            "GEOLOCATION_DEVELOPER_KEY=\u003c\u003cSECRET:GEOLOCATION_DEVELOPER_KEY\u003e\u003e",
+            "JWT_SECRET=\u003c\u003cSECRET:JWT_SECRET_ORTUSSOLUTIONS\u003e\u003e",
+            "MAILCHIMP_FORM_ID=b_09b13d89e6ce4c287f4c1f1b0_48037f94d4",
+            "MAILCHIMP_SUBMIT_URL=https://ortussolutions.us1.list-manage.com/subscribe/post?u=09b13d89e6ce4c287f4c1f1b0\u0026amp;id=48037f94d4\u0026amp;f_id=00a8e3e4f0",
+            "POSTMARK_API=\u003c\u003cSECRET:POSTMARK_API_ORTUSSOLUTIONS\u003e\u003e",
+            "REDIS_CLUSTER_USE_SSL=false",
+            "REDIS_HOSTS=node0.redis,node1.redis,node2.redis,node3.redis,node4.redis,node5.redis",
+            "REDIS_PASSWORD=\u003c\u003cSECRET:REDIS_CLUSTER_PASSWORD\u003e\u003e",
+            "REDIS_PORT=6379",
+            "S3_ACCESS_KEY=\u003c\u003cSECRET:S3_ACCESS_KEY_ORTUSSOLUTIONS\u003e\u003e",
+            "S3_SECRET_KEY=\u003c\u003cSECRET:S3_SECRET_KEY_ORTUSSOLUTIONS\u003e\u003e",
+            "SENTRY_DSN=https://bb794dabf90943dcac36241c7400bd92@sentry.ortuscloud.io/17",
+            "STRIPE_API_KEY=\u003c\u003cSECRET:STRIPE_API_KEY\u003e\u003e",
+            "STRIPE_PUBLISHABLE_KEY=\u003c\u003cSECRET:STRIPE_PUBLISHABLE_KEY\u003e\u003e"
+          ],
+          "Image": "ghcr.io/ortus-solutions-private/sites-ortussolutions.com/app:snapshot",
+          "Isolation": "default",
+          "Labels": {
+            "com.docker.stack.namespace": "www-ortussolutions-com"
+          },
+          "Mounts": [
+            {
+              "Source": "/opt/shared-data/sites/data/www.ortussolutions.com/media",
+              "Target": "/app/modules_app/contentbox-custom/_content",
+              "Type": "bind"
+            }
+          ],
+          "Privileges": {
+            "CredentialSpec": null,
+            "NoNewPrivileges": false,
+            "SELinuxContext": null
+          },
+          "Secrets": [
+            {
+              "File": {
+                "GID": "0",
+                "Mode": 292,
+                "Name": "BXMCP_JON_TOKEN",
+                "UID": "0"
+              },
+              "SecretID": "y6wkux4mzvubmrreammku7n84",
+              "SecretName": "BXMCP_JON_TOKEN"
+            },
+            {
+              "File": {
+                "GID": "0",
+                "Mode": 292,
+                "Name": "BXMCP_LUIS_TOKEN",
+                "UID": "0"
+              },
+              "SecretID": "4cwrqmphyb7oyta452ceegai7",
+              "SecretName": "BXMCP_LUIS_TOKEN"
+            },
+            {
+              "File": {
+                "GID": "0",
+                "Mode": 292,
+                "Name": "BXMCP_OSCAR_TOKEN",
+                "UID": "0"
+              },
+              "SecretID": "lsdmcwt65o38pl782vggrn4rz",
+              "SecretName": "BXMCP_OSCAR_TOKEN"
+            },
+            {
+              "File": {
+                "GID": "0",
+                "Mode": 292,
+                "Name": "CBSTORAGES_ENCRYPTION_KEY",
+                "UID": "0"
+              },
+              "SecretID": "kcn5bzdku7y8ztvvunowlulj8",
+              "SecretName": "CBSTORAGES_ENCRYPTION_KEY"
+            },
+            {
+              "File": {
+                "GID": "0",
+                "Mode": 292,
+                "Name": "CFCONFIG_ADMINPASSWORD",
+                "UID": "0"
+              },
+              "SecretID": "pimly1121ea3evifimqwmfffb",
+              "SecretName": "CFCONFIG_ADMINPASSWORD"
+            },
+            {
+              "File": {
+                "GID": "0",
+                "Mode": 292,
+                "Name": "DB_PASSWORD_ORTUSSOLUTIONS",
+                "UID": "0"
+              },
+              "SecretID": "9zn8qxjawnb3iv6qgs29hvav0",
+              "SecretName": "DB_PASSWORD_ORTUSSOLUTIONS"
+            },
+            {
+              "File": {
+                "GID": "0",
+                "Mode": 292,
+                "Name": "DB_USER_ORTUSSOLUTIONS",
+                "UID": "0"
+              },
+              "SecretID": "zg1ea59ei81ffedlb4qmooqo6",
+              "SecretName": "DB_USER_ORTUSSOLUTIONS"
+            },
+            {
+              "File": {
+                "GID": "0",
+                "Mode": 292,
+                "Name": "ELASTICSEARCH_PASSWORD",
+                "UID": "0"
+              },
+              "SecretID": "tl9ahug19pf3pcj67hht19m9z",
+              "SecretName": "ELASTICSEARCH_PASSWORD"
+            },
+            {
+              "File": {
+                "GID": "0",
+                "Mode": 292,
+                "Name": "ELASTICSEARCH_USERNAME",
+                "UID": "0"
+              },
+              "SecretID": "kzb9h12eiuvx2ui9gugp1wjjw",
+              "SecretName": "ELASTICSEARCH_USERNAME"
+            },
+            {
+              "File": {
+                "GID": "0",
+                "Mode": 292,
+                "Name": "GEOLOCATION_DEVELOPER_KEY",
+                "UID": "0"
+              },
+              "SecretID": "qzrqiqs3txwiwx9y5e6f8xuaq",
+              "SecretName": "GEOLOCATION_DEVELOPER_KEY"
+            },
+            {
+              "File": {
+                "GID": "0",
+                "Mode": 292,
+                "Name": "JWT_SECRET_ORTUSSOLUTIONS",
+                "UID": "0"
+              },
+              "SecretID": "6dcw0jrzm5kpnkh4or3aa5uxw",
+              "SecretName": "JWT_SECRET_ORTUSSOLUTIONS"
+            },
+            {
+              "File": {
+                "GID": "0",
+                "Mode": 292,
+                "Name": "POSTMARK_API_ORTUSSOLUTIONS",
+                "UID": "0"
+              },
+              "SecretID": "q43keppek0mppfot02e383ed9",
+              "SecretName": "POSTMARK_API_ORTUSSOLUTIONS"
+            },
+            {
+              "File": {
+                "GID": "0",
+                "Mode": 292,
+                "Name": "REDIS_CLUSTER_PASSWORD",
+                "UID": "0"
+              },
+              "SecretID": "2ra33uu6wg9sezkzjcc7j5yxl",
+              "SecretName": "REDIS_CLUSTER_PASSWORD"
+            },
+            {
+              "File": {
+                "GID": "0",
+                "Mode": 292,
+                "Name": "S3_ACCESS_KEY_ORTUSSOLUTIONS",
+                "UID": "0"
+              },
+              "SecretID": "cxn2ic41qw3squ59wp5ytmibj",
+              "SecretName": "S3_ACCESS_KEY_ORTUSSOLUTIONS"
+            },
+            {
+              "File": {
+                "GID": "0",
+                "Mode": 292,
+                "Name": "S3_SECRET_KEY_ORTUSSOLUTIONS",
+                "UID": "0"
+              },
+              "SecretID": "wje7ui17ealw8w18x2ppt7gqi",
+              "SecretName": "S3_SECRET_KEY_ORTUSSOLUTIONS"
+            },
+            {
+              "File": {
+                "GID": "0",
+                "Mode": 292,
+                "Name": "STRIPE_API_KEY",
+                "UID": "0"
+              },
+              "SecretID": "mp8ihdjlw4ukaj6nhn3t5ryb5",
+              "SecretName": "STRIPE_API_KEY"
+            },
+            {
+              "File": {
+                "GID": "0",
+                "Mode": 292,
+                "Name": "STRIPE_PUBLISHABLE_KEY",
+                "UID": "0"
+              },
+              "SecretID": "2eew1sqitnpinhex9j20t7bkv",
+              "SecretName": "STRIPE_PUBLISHABLE_KEY"
+            }
+          ]
+        },
+        "ForceUpdate": 23,
+        "Networks": [
+          {
+            "Aliases": [
+              "app"
+            ],
+            "Target": "pefeisznhhe7bwsfrxe4pzbtb"
+          },
+          {
+            "Aliases": [
+              "app"
+            ],
+            "Target": "wrzzbryn6dph38hcwi4le0eur"
+          }
+        ],
+        "Placement": {},
+        "Resources": {
+          "Limits": {
+            "MemoryBytes": 4297064448
+          },
+          "Reservations": {
+            "MemoryBytes": 2145386496
+          }
+        },
+        "RestartPolicy": {
+          "Condition": "on-failure",
+          "Delay": 5000000000,
+          "MaxAttempts": 0
+        },
+        "Runtime": "container"
+      },
+      "UpdateConfig": {
+        "FailureAction": "rollback",
+        "MaxFailureRatio": 0,
+        "Order": "start-first",
+        "Parallelism": 1
+      }
+    },
+    "UpdateStatus": {
+      "CompletedAt": "2026-09-02T21:26:58.885284004Z",
+      "Message": "rollback completed",
+      "StartedAt": "2026-09-02T21:24:33.900034095Z",
+      "State": "rollback_completed"
+    },
+    "UpdatedAt": "2026-09-02T21:26:58.885305661Z",
+    "Version": {
+      "Index": 55174668
+    }
+  }
+]

@@ -1,0 +1,178 @@
+class {
+
+  property name="prometheusUrl" inject="coldbox:setting:PROMETHEUS_SERVER";
+  property name="dangerMemoryThreshold" inject="coldbox:setting:DANGER_MEMORY_THRESHOLD";
+  property name="portainerUrl" inject="coldbox:setting:PORTAINER_URL";
+  property name="portainerApiKey" inject="coldbox:setting:PORTAINER_TOKEN";
+
+  function checkSwarmMetrics() {
+    // Configuration
+    var prometheusUrl = variables.prometheusUrl;
+    var dangerMemoryThreshold = variables.dangerMemoryThreshold; // Trigger rebalance > 85%
+    var nodesWithHighMemory = [];
+    var cooldownFile = expandPath("./rebalance_cooldowns.json");
+
+    // Parse environment variable for exclusions
+    var rawExcluded = server.system.environment.keyExists("PILOTBOX_EXCLUDE_TO_REBALANCE")
+                        ? server.system.environment.PILOTBOX_EXCLUDE_TO_REBALANCE
+                        : "";
+    var excludedServices = listToArray(rawExcluded, ",");
+
+    // 1. Get Node Memory
+    var highMemoryUsageNode = "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > #dangerMemoryThreshold#";
+    var highMemoryResponse = runPromQuery(prometheusUrl, highMemoryUsageNode);
+
+    if (highMemoryResponse.data["result"].isEmpty()) {
+      println("Error occurred while fetching high memory usage nodes. Or no data is available.");
+      return;
+    }
+
+    for (var itemIndex = 1; itemIndex <= arrayLen(highMemoryResponse.data.result); itemIndex++) {
+      var item = highMemoryResponse.data.result[itemIndex];
+      var swarmNode = item.metric.instance;
+      var percent = item.value[2];
+
+      println("Highest Memory Node: " & swarmNode & " at " & percent & "%");
+
+      var highMemoryNode = {
+        node: swarmNode,
+        percent: percent,
+        value: item.value,
+        services: []
+      };
+
+      // 2. Get the top memory-consuming services for this node
+      var nodeServiceQuery = 'topk(5,round( sum by (container_label_com_docker_swarm_service_name) (container_memory_working_set_bytes{instance="' & swarmNode & '", container_label_com_docker_swarm_service_name!=""})/1073741824,0.01))';
+      var nodeServiceResponse = runPromQuery(prometheusUrl, nodeServiceQuery);
+
+      if (nodeServiceResponse.status == "success") {
+        for (var serviceIndex = 1; serviceIndex <= arrayLen(nodeServiceResponse.data.result); serviceIndex++) {
+          var serviceData = nodeServiceResponse.data.result[serviceIndex];
+          var serviceName = serviceData.metric.container_label_com_docker_swarm_service_name;
+
+          if (!canRebalance(serviceName, excludedServices, cooldownFile)) {
+            continue;
+          }
+
+          var serviceId = getServiceId(variables.portainerUrl, serviceName, variables.portainerApiKey);
+
+          if (!len(serviceId)) {
+            continue;
+          }
+
+          var updateResult = updateService(variables.portainerUrl, serviceId, variables.portainerApiKey);
+          if (updateResult.success) {
+            recordRebalance(serviceName, cooldownFile);
+            println("Updated service " & serviceName & " (" & serviceId & ").");
+          } else {
+            println("Failed to update service " & serviceName & ".");
+          }
+
+          highMemoryNode.services.append({
+            name: serviceName,
+            id: serviceId,
+            updated: updateResult.success,
+            warnings: updateResult.warnings,
+            memory: serviceData.value
+          });
+        }
+        println("Top services for node " & swarmNode & ": " & jsonSerialize(highMemoryNode.services));
+      } else {
+        println("Could not identify services for node " & swarmNode & ".");
+      }
+
+      nodesWithHighMemory.append(highMemoryNode);
+    }
+  }
+
+  function runPromQuery( required string endpoint, required string promQL ) {
+    return http(arguments.endpoint)
+      // Ensure you pull this from the environment in production!
+      .urlParam("query", arguments.promQL)
+      .asJSON()
+      .send();
+  }
+
+  function getServiceId( required string portainerURL, required string serviceName, required string portainer_api_key ) {
+    var portainerResponse = http(arguments.portainerURL & "/api/endpoints/5/docker/services")
+      .get()
+      .header("X-API-Key", arguments.portainer_api_key)
+      .urlParam("filters", jsonSerialize({ name: [ arguments.serviceName ] }))
+      .asJSON()
+      .send();
+
+    if (arrayLen(portainerResponse)) {
+      var serviceId = portainerResponse[1].ID;
+      println("Retrieved service ID for " & arguments.serviceName & ": " & serviceId);
+      return serviceId;
+    }
+    println("Failed to retrieve service ID for " & arguments.serviceName & ".");
+    return;
+  }
+
+  function updateService( required string portainerURL, required string serviceId, required string portainer_api_key ) {
+    var updateResponse = http(arguments.portainerURL & "/api/endpoints/5/forceupdateservice")
+      .put()
+      .header("X-API-Key", arguments.portainer_api_key)
+      .jsonBody(jsonSerialize({
+        pullImage: false,
+        serviceID: arguments.serviceId
+      }))
+      .asJSON()
+      .send();
+
+    var warnings = [];
+    if (isStruct(updateResponse) && updateResponse.keyExists("Warnings")) {
+      warnings = updateResponse.Warnings;
+    }
+
+    return {
+      success: isStruct(updateResponse) && updateResponse.keyExists("Warnings"),
+      warnings: warnings,
+      response: updateResponse
+    };
+  }
+
+  function canRebalance( required string serviceName, required array excludedServices, required string cooldownFile ) {
+    // 1. Check Exclusion List
+    for (var excludedIndex = 1; excludedIndex <= arrayLen(arguments.excludedServices); excludedIndex++) {
+      if (trim(arguments.excludedServices[excludedIndex]) == arguments.serviceName) {
+            println("⏭️  Skipping '#arguments.serviceName#': Found in PILOTBOX_EXCLUDE_TO_REBALANCE.");
+            return false;
+        }
+    }
+
+    // 2. Check Cooldown File (1 hour)
+    if (fileExists(arguments.cooldownFile)) {
+        var cooldownData = jsonDeserialize(fileRead(arguments.cooldownFile));
+
+        if (cooldownData.keyExists(arguments.serviceName)) {
+          try {
+            var lastRebalance = parseDateTime(cooldownData[arguments.serviceName]);
+            // If it's been less than 60 minutes, skip it
+            if (dateDiff("n", lastRebalance, now()) < 60) {
+              println("⏳ Skipping '#arguments.serviceName#': Cooldown active. (Last run: #dateTimeFormat(lastRebalance, 'HH:mm')#)");
+              return false;
+            }
+          } catch (any exception) {
+            println("Ignoring invalid cooldown timestamp for '#arguments.serviceName#'.");
+            structDelete(cooldownData, arguments.serviceName);
+            fileWrite(arguments.cooldownFile, jsonSerialize(cooldownData));
+            }
+        }
+    }
+
+    return true;
+  }
+
+  function recordRebalance( required string serviceName, required string cooldownFile ) {
+    var cooldownData = {};
+
+    if (fileExists(arguments.cooldownFile)) {
+      cooldownData = jsonDeserialize(fileRead(arguments.cooldownFile));
+    }
+
+    cooldownData[arguments.serviceName] = dateTimeFormat(now(), "yyyy-MM-dd'T'HH:mm:ss");
+    fileWrite(arguments.cooldownFile, jsonSerialize(cooldownData));
+  }
+}
