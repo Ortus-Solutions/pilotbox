@@ -6,83 +6,93 @@ class {
   property name="portainerApiKey" inject="coldbox:setting:PORTAINER_TOKEN";
 
   function checkSwarmMetrics() {
-    // Configuration
-    var prometheusUrl = variables.prometheusUrl;
-    var dangerMemoryThreshold = variables.dangerMemoryThreshold; // Trigger rebalance > 85%
-    var nodesWithHighMemory = [];
     var cooldownFile = expandPath("./rebalance_cooldowns.json");
-
-    // Parse environment variable for exclusions
     var rawExcluded = server.system.environment.keyExists("PILOTBOX_EXCLUDE_TO_REBALANCE")
                         ? server.system.environment.PILOTBOX_EXCLUDE_TO_REBALANCE
                         : "";
     var excludedServices = listToArray(rawExcluded, ",");
+    var highMemoryNodes = getHighMemoryNodes();
 
-    // 1. Get Node Memory
-    var highMemoryUsageNode = "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > #dangerMemoryThreshold#";
-    var highMemoryResponse = runPromQuery(prometheusUrl, highMemoryUsageNode);
+    for (var nodeIndex = 1; nodeIndex <= arrayLen(highMemoryNodes); nodeIndex++) {
+      processHighMemoryNode(highMemoryNodes[nodeIndex], excludedServices, cooldownFile);
+    }
+  }
 
-    if (highMemoryResponse.data["result"].isEmpty()) {
+  function getHighMemoryNodes() {
+    var highMemoryNodes = [];
+    var highMemoryQuery = "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > #variables.dangerMemoryThreshold#";
+    var response = runPromQuery(variables.prometheusUrl, highMemoryQuery);
+
+    if (response.data["result"].isEmpty()) {
+      println(response);
       println("Error occurred while fetching high memory usage nodes. Or no data is available.");
-      return;
+      return highMemoryNodes;
     }
 
-    for (var itemIndex = 1; itemIndex <= arrayLen(highMemoryResponse.data.result); itemIndex++) {
-      var item = highMemoryResponse.data.result[itemIndex];
+    for (var itemIndex = 1; itemIndex <= arrayLen(response.data.result); itemIndex++) {
+      var item = response.data.result[itemIndex];
       var swarmNode = item.metric.instance;
       var percent = item.value[2];
 
       println("Highest Memory Node: " & swarmNode & " at " & percent & "%");
 
-      var highMemoryNode = {
+      highMemoryNodes.append({
         node: swarmNode,
         percent: percent,
-        value: item.value,
-        services: []
-      };
-
-      // 2. Get the top memory-consuming services for this node
-      var nodeServiceQuery = 'topk(5,round( sum by (container_label_com_docker_swarm_service_name) (container_memory_working_set_bytes{instance="' & swarmNode & '", container_label_com_docker_swarm_service_name!=""})/1073741824,0.01))';
-      var nodeServiceResponse = runPromQuery(prometheusUrl, nodeServiceQuery);
-
-      if (nodeServiceResponse.status == "success") {
-        for (var serviceIndex = 1; serviceIndex <= arrayLen(nodeServiceResponse.data.result); serviceIndex++) {
-          var serviceData = nodeServiceResponse.data.result[serviceIndex];
-          var serviceName = serviceData.metric.container_label_com_docker_swarm_service_name;
-
-          if (!canRebalance(serviceName, excludedServices, cooldownFile)) {
-            continue;
-          }
-
-          var serviceId = getServiceId(variables.portainerUrl, serviceName, variables.portainerApiKey);
-
-          if (!len(serviceId)) {
-            continue;
-          }
-
-          var updateResult = updateService(variables.portainerUrl, serviceId, variables.portainerApiKey);
-          if (updateResult.success) {
-            recordRebalance(serviceName, cooldownFile);
-            println("Updated service " & serviceName & " (" & serviceId & ").");
-          } else {
-            println("Failed to update service " & serviceName & ".");
-          }
-
-          highMemoryNode.services.append({
-            name: serviceName,
-            id: serviceId,
-            updated: updateResult.success,
-            warnings: updateResult.warnings,
-            memory: serviceData.value
-          });
-        }
-        println("Top services for node " & swarmNode & ": " & jsonSerialize(highMemoryNode.services));
-      } else {
-        println("Could not identify services for node " & swarmNode & ".");
-      }
-
-      nodesWithHighMemory.append(highMemoryNode);
+        value: item.value
+      });
     }
+
+    return highMemoryNodes;
+  }
+
+  function processHighMemoryNode(required struct highMemoryNode, required array excludedServices, required string cooldownFile) {
+    var nodeServiceQuery = 'topk(5,round(sum by (container_label_com_docker_swarm_service_name) (container_memory_working_set_bytes{instance="' & arguments.highMemoryNode.node & '", container_label_com_docker_swarm_service_name!=""})/1073741824,0.01))';
+    var response = runPromQuery(variables.prometheusUrl, nodeServiceQuery);
+    var services = [];
+
+    if (response.status != "success") {
+      println("Could not identify services for node " & arguments.highMemoryNode.node & ".");
+      return;
+    }
+
+    for (var serviceIndex = 1; serviceIndex <= arrayLen(response.data.result); serviceIndex++) {
+      var service = processService(response.data.result[serviceIndex], arguments.excludedServices, arguments.cooldownFile);
+      if (!isNull(service)) {
+        services.append(service);
+      }
+    }
+
+    println("Top services for node " & arguments.highMemoryNode.node & ": " & jsonSerialize(services));
+  }
+
+  function processService(required struct serviceData, required array excludedServices, required string cooldownFile) {
+    var serviceName = arguments.serviceData.metric.container_label_com_docker_swarm_service_name;
+
+    if (!canRebalance(serviceName, arguments.excludedServices, arguments.cooldownFile)) {
+      return;
+    }
+
+    var serviceId = getServiceId(variables.portainerUrl, serviceName, variables.portainerApiKey);
+    if (!len(serviceId)) {
+      return;
+    }
+
+    var updateResult = updateService(variables.portainerUrl, serviceId, variables.portainerApiKey);
+    if (updateResult.success) {
+      recordRebalance(serviceName, arguments.cooldownFile);
+      println("Updated service " & serviceName & " (" & serviceId & ").");
+    } else {
+      println("Failed to update service " & serviceName & ".");
+    }
+
+    return {
+      name: serviceName,
+      id: serviceId,
+      updated: updateResult.success,
+      warnings: updateResult.warnings,
+      memory: arguments.serviceData.value
+    };
   }
 
   function runPromQuery( required string endpoint, required string promQL ) {
