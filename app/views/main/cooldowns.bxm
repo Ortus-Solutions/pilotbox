@@ -1,0 +1,55 @@
+<bx:output>
+<div class="container py-5">
+	<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+		<div>
+			<p class="text-uppercase text-muted small mb-1">Operations</p>
+			<h1 class="h2 mb-1">Rebalance cooldowns</h1>
+			<p class="text-muted mb-0">Services updated by the scheduler in the last 60 minutes.</p>
+		</div>
+		<div class="d-flex gap-2">
+			<a class="btn btn-outline-dark" href="#event.buildLink( 'main.cooldowns' )#" title="Refresh cooldowns" aria-label="Refresh cooldowns">
+				<i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+			</a>
+			<a class="btn btn-outline-dark" href="#event.buildLink( 'main.index' )#">
+				<i class="bi bi-arrow-left" aria-hidden="true"></i> Home
+			</a>
+		</div>
+	</div>
+
+	<div class="table-responsive shadow-sm">
+		<table class="table table-hover align-middle mb-0">
+			<thead class="table-dark">
+				<tr>
+					<th>Service</th>
+					<th>Last update</th>
+					<th>Cooldown expires</th>
+					<th>Status</th>
+				</tr>
+			</thead>
+			<tbody>
+				<bx:if condition="#( arrayLen( prc.cooldowns ) == 0 )#">
+					<tr><td colspan="4" class="text-center text-muted py-4">No cooldowns recorded.</td></tr>
+				<bx:else>
+					<bx:loop array="#prc.cooldowns#" index="cooldown">
+						<tr>
+							<td class="fw-semibold">#encodeForHTML( cooldown.service )#</td>
+							<td>#isDate( cooldown.lastRebalance ) ? dateTimeFormat( cooldown.lastRebalance, "yyyy-MM-dd HH:mm:ss" ) : encodeForHTML( cooldown.lastRebalance )#</td>
+							<td>#cooldown.invalid ? "-" : dateTimeFormat( cooldown.expiresAt, "yyyy-MM-dd HH:mm:ss" )#</td>
+							<td>
+								<bx:if condition="#cooldown.invalid#">
+									<span class="badge text-bg-danger">Invalid timestamp</span>
+								<bx:elseif condition="#cooldown.active#">
+									<span class="badge text-bg-warning">#cooldown.remainingMinutes# min remaining</span>
+								<bx:else>
+									<span class="badge text-bg-success">Available</span>
+								</bx:if>
+							</td>
+						</tr>
+					</bx:loop>
+				</bx:if>
+			</tbody>
+		</table>
+	</div>
+	<p class="small text-muted mt-3">Source: #encodeForHTML( prc.cooldownFile )#</p>
+</div>
+</bx:output>

@@ -154,6 +154,14 @@
 						</li>
 					</ul>
 
+						<ul class="navbar-nav mb-2 mb-lg-0">
+							<li class="nav-item">
+								<a class="nav-link" href="#event.buildLink( 'main.cooldowns' )#">
+									<i class="bi bi-clock-history" aria-hidden="true"></i> Cooldowns
+								</a>
+							</li>
+						</ul>
+
 					<form class="ms-auto d-flex">
 						<iframe
 							src="https://ghbtns.com/github-btn.html?user=coldbox&repo=coldbox-platform&type=star&count=true&size=large"

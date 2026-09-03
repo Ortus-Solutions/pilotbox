@@ -8,6 +8,45 @@ class extends="coldbox.system.EventHandler" {
 		event.setView( "main/index" );
 	}
 
+	function cooldowns( event, rc, prc ){
+		var cooldownFile = expandPath( "./rebalance_cooldowns.json" );
+		prc.cooldowns = [];
+		prc.cooldownFile = cooldownFile;
+
+		if ( fileExists( cooldownFile ) ) {
+			var cooldownData = jsonDeserialize( fileRead( cooldownFile ) );
+			var currentTime = now();
+
+			for ( var serviceName in cooldownData ) {
+				try {
+					var lastRebalance = parseDateTime( cooldownData[ serviceName ] );
+					var expiresAt = dateAdd( "n", 60, lastRebalance );
+					var remainingMinutes = max( 0, dateDiff( "n", currentTime, expiresAt ) );
+
+					prc.cooldowns.append({
+						service: serviceName,
+						lastRebalance: lastRebalance,
+						expiresAt: expiresAt,
+						remainingMinutes: remainingMinutes,
+						active: expiresAt > currentTime,
+						invalid: false
+					});
+				} catch ( any exception ) {
+					prc.cooldowns.append({
+						service: serviceName,
+						lastRebalance: cooldownData[ serviceName ],
+						expiresAt: "",
+						remainingMinutes: 0,
+						active: false,
+						invalid: true
+					});
+				}
+			}
+		}
+
+		event.setView( "main/cooldowns" );
+	}
+
 	/**
 	 * Produce some restfulf data
 	 */
