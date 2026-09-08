@@ -4,6 +4,7 @@ class {
   property name="dangerMemoryThreshold" inject="coldbox:setting:DANGER_MEMORY_THRESHOLD";
   property name="portainerUrl" inject="coldbox:setting:PORTAINER_URL";
   property name="portainerApiKey" inject="coldbox:setting:PORTAINER_TOKEN";
+  property name="slackWebhookUrl" inject="coldbox:setting:SLACK_WEBHOOK_URL";
 
   function checkSwarmMetrics() {
     var cooldownFile = expandPath("./rebalance_cooldowns.json");
@@ -93,6 +94,7 @@ class {
     if (updateResult.success) {
       recordRebalance(arguments.candidate.name, arguments.cooldownFile);
       println("Updated service " & arguments.candidate.name & " (" & serviceId & ").");
+      notifySlack(arguments.candidate, serviceId, updateResult.warnings);
     } else {
       println("Failed to update service " & arguments.candidate.name & ".");
     }
@@ -105,6 +107,34 @@ class {
       .send();
   }
 
+
+  function notifySlack(required struct candidate, required string serviceId, required array warnings) {
+    if (!len(trim(variables.slackWebhookUrl))) {
+      return;
+    }
+
+    try {
+      var newLine = chr(10);
+      var memoryGb = round(val(arguments.candidate.memory[2]) * 100) / 100;
+      var warningText = arrayLen(arguments.warnings)
+        ? newLine & "*Portainer warnings:*" & newLine & "• " & arrayToList(arguments.warnings, newLine & "• ")
+        : "";
+      var message = "*Service rebalance completed*" & newLine &
+        "• *Service:* `#arguments.candidate.name#`" & newLine &
+        "• *Node:* `#arguments.candidate.node#`" & newLine &
+        "• *Service ID:* `#arguments.serviceId#`" & newLine &
+        "• *Memory at selection:* #memoryGb# GB" & warningText;
+
+      http(variables.slackWebhookUrl)
+        .post()
+        .jsonBody(jsonSerialize({
+          text: message
+        }))
+        .send();
+    } catch (any exception) {
+      println("Slack notification failed: " & exception.message);
+    }
+  }
   function getServiceId( required string portainerURL, required string serviceName, required string portainer_api_key ) {
     var portainerResponse = http(arguments.portainerURL & "/api/endpoints/5/docker/services")
       .get()

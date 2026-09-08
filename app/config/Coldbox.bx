@@ -65,7 +65,8 @@ class {
 			PILOTBOX_EXCLUDE_TO_REBALANCE = getSystemSetting( "PILOTBOX_EXCLUDE_TO_REBALANCE", "" ),
 			DANGER_MEMORY_THRESHOLD = getSystemSetting( "DANGER_MEMORY_THRESHOLD", 65 ),
 			PORTAINER_URL = getSystemSetting( "PORTAINER_URL", "" ),
-			PORTAINER_TOKEN = getSystemSetting( "PORTAINER_TOKEN", "" )
+			PORTAINER_TOKEN = getSystemSetting( "PORTAINER_TOKEN", "" ),
+			SLACK_WEBHOOK_URL = getSystemSetting( "SLACK_WEBHOOK_URL", "" )
 		}
 
 		/**
