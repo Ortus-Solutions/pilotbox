@@ -63,6 +63,6 @@ class extends="coldbox.system.EventHandler" {
       return false;
     }
 
-    return event.getHTTPHeader(name = "X-API-Key", defaultValue = "") == variables.apiToken;
+    return event.getHTTPHeader(header = "X-API-Key", defaultValue = "") == variables.apiToken;
   }
 }
