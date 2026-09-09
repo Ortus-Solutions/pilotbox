@@ -1,5 +1,7 @@
 class extends="coldbox.system.EventHandler" {
 
+	property name="cooldownStore" inject="CooldownStore";
+
 	/**
 	 * Default Action
 	 */
@@ -9,9 +11,8 @@ class extends="coldbox.system.EventHandler" {
 	}
 
 	function cooldowns( event, rc, prc ){
-		var cooldownFile = expandPath( "./rebalance_cooldowns.json" );
 		prc.cooldowns = [];
-		prc.cooldownFile = cooldownFile;
+		prc.cooldownFile = variables.cooldownStore.getCooldownFilePath(); // Need to expose this getter
 		prc.configuration = {
 			prometheusServer: getSetting( "PROMETHEUS_SERVER", "Not configured" ),
 			portainerUrl: getSetting( "PORTAINER_URL", "Not configured" ),
@@ -20,34 +21,32 @@ class extends="coldbox.system.EventHandler" {
 			portainerToken: getSetting( "PORTAINER_TOKEN", "" ).len() ? "Configured" : "Not configured"
 		};
 
-		if ( fileExists( cooldownFile ) ) {
-			var cooldownData = jsonDeserialize( fileRead( cooldownFile ) );
-			var currentTime = now();
+		var cooldownData = variables.cooldownStore.getCooldowns();
+		var currentTime = now();
 
-			for ( var serviceName in cooldownData ) {
-				try {
-					var lastRebalance = parseDateTime( cooldownData[ serviceName ] );
-					var expiresAt = dateAdd( "n", 60, lastRebalance );
-					var remainingMinutes = max( 0, dateDiff( "n", currentTime, expiresAt ) );
+		for ( var serviceName in cooldownData ) {
+			try {
+				var lastRebalance = parseDateTime( cooldownData[ serviceName ] );
+				var expiresAt = dateAdd( "n", 60, lastRebalance );
+				var remainingMinutes = max( 0, dateDiff( "n", currentTime, expiresAt ) );
 
-					prc.cooldowns.append({
-						service: serviceName,
-						lastRebalance: lastRebalance,
-						expiresAt: expiresAt,
-						remainingMinutes: remainingMinutes,
-						active: expiresAt > currentTime,
-						invalid: false
-					});
-				} catch ( any exception ) {
-					prc.cooldowns.append({
-						service: serviceName,
-						lastRebalance: cooldownData[ serviceName ],
-						expiresAt: "",
-						remainingMinutes: 0,
-						active: false,
-						invalid: true
-					});
-				}
+				prc.cooldowns.append({
+					service: serviceName,
+					lastRebalance: lastRebalance,
+					expiresAt: expiresAt,
+					remainingMinutes: remainingMinutes,
+					active: expiresAt > currentTime,
+					invalid: false
+				});
+			} catch ( any exception ) {
+				prc.cooldowns.append({
+					service: serviceName,
+					lastRebalance: cooldownData[ serviceName ],
+					expiresAt: "",
+					remainingMinutes: 0,
+					active: false,
+					invalid: true
+				});
 			}
 		}
 

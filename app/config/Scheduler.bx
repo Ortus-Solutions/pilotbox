@@ -1,10 +1,13 @@
 class {
 
+	property name="prometheusService" inject="PrometheusService";
+
 	/**
 	 * Configure the ColdBox Scheduler
 	 * https://coldbox.ortusbooks.com/digging-deeper/scheduled-tasks
 	 */
 	function configure(){
+		var scheduledService = variables.prometheusService;
 		/**
 		 * --------------------------------------------------------------------------
 		 * Configuration Methods
@@ -24,7 +27,7 @@ class {
 		 */
 
 		task("rebalance-cluster")
-			.call( () => application.wireBox.getInstance( "PrometheusService" ).checkSwarmMetrics())
+			.call( () => scheduledService.checkSwarmMetrics())
 			.every( 15, "seconds");
 
 	}

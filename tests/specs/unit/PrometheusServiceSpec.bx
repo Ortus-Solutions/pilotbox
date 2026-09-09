@@ -1,0 +1,38 @@
+component extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
+
+	function beforeAll() {
+		super.beforeAll();
+	}
+
+	function run() {
+		describe( "PrometheusService", function() {
+			beforeEach( function() {
+				setup();
+				variables.prometheusService = getWireBox().getInstance( "PrometheusService" );
+			});
+
+			it( "can be created with all dependencies injected", function() {
+				expect( variables.prometheusService ).toBeComponent();
+				expect( variables.prometheusService.getPortainerClient() ).toBeComponent();
+				expect( variables.prometheusService.getSlackNotifier() ).toBeComponent();
+				expect( variables.prometheusService.getCooldownStore() ).toBeComponent();
+			});
+
+			it( "accepts only successful Prometheus response shapes", function() {
+				expect(
+					variables.prometheusService.isSuccessfulPrometheusResponse({
+						status: "success",
+						data: { result: [] }
+					})
+				).toBeTrue();
+
+				expect(
+					variables.prometheusService.isSuccessfulPrometheusResponse({
+						status: "error",
+						data: { result: [] }
+					})
+				).toBeFalse();
+			});
+		});
+	}
+}

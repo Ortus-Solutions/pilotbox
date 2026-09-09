@@ -1,0 +1,32 @@
+class accessors="true" {
+	property name="slackWebhookUrl" inject="coldbox:setting:SLACK_WEBHOOK_URL";
+	property name="logger" inject="logbox:logger:{this}";
+
+	function notifySlack(required struct candidate, required string serviceId, required array warnings) {
+		if (!len(trim(variables.slackWebhookUrl))) {
+			return;
+		}
+
+		try {
+			var newLine = char(10);
+			var memoryGb = round(val(arguments.candidate.memory[2]) * 100) / 100;
+			var warningText = arrayLen(arguments.warnings)
+				? newLine & "*Portainer warnings:*" & newLine & "• " & arrayToList(arguments.warnings, newLine & "• ")
+				: "";
+			var message = "*Service rebalance completed*" & newLine &
+				"• *Service:* `#arguments.candidate.name#`" & newLine &
+				"• *Node:* `#arguments.candidate.node#`" & newLine &
+				"• *Service ID:* `#arguments.serviceId#`" & newLine &
+				"• *Memory at selection:* #memoryGb# GB" & warningText;
+
+			http(variables.slackWebhookUrl)
+				.post()
+				.jsonBody(jsonSerialize({
+					text: message
+				}))
+				.send();
+		} catch (any exception) {
+			variables.logger.error("Slack notification failed: " & exception.message);
+		}
+	}
+}

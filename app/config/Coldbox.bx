@@ -65,8 +65,11 @@ class {
 			PILOTBOX_EXCLUDE_TO_REBALANCE = getSystemSetting( "PILOTBOX_EXCLUDE_TO_REBALANCE", "" ),
 			DANGER_MEMORY_THRESHOLD = getSystemSetting( "DANGER_MEMORY_THRESHOLD", 65 ),
 			PORTAINER_URL = getSystemSetting( "PORTAINER_URL", "" ),
+			PORTAINER_ENDPOINT_ID = getSystemSetting( "PORTAINER_ENDPOINT_ID", 5 ),
 			PORTAINER_TOKEN = getSystemSetting( "PORTAINER_TOKEN", "" ),
-			SLACK_WEBHOOK_URL = getSystemSetting( "SLACK_WEBHOOK_URL", "" )
+			REBALANCE_API_TOKEN = getSystemSetting( "REBALANCE_API_TOKEN", "" ),
+			SLACK_WEBHOOK_URL = getSystemSetting( "SLACK_WEBHOOK_URL", "" ),
+			COOLDOWN_FILE_PATH = getSystemSetting( "COOLDOWN_FILE_PATH", expandPath( "./rebalance_cooldowns.json" ) )
 		}
 
 		/**

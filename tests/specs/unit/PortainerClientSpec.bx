@@ -1,0 +1,23 @@
+component extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
+
+	function beforeAll() {
+		super.beforeAll();
+	}
+
+	function run() {
+		describe( "PortainerClient", function() {
+			beforeEach( function() {
+				setup();
+				variables.portainerClient = getWireBox().getInstance( "PortainerClient" );
+			});
+
+			it( "can be created", function() {
+				expect( variables.portainerClient ).toBeComponent();
+			});
+
+			it( "has the configured endpoint id", function() {
+				expect( variables.portainerClient.getPortainerEndpointId() ).toBe( 5 );
+			});
+		});
+	}
+}

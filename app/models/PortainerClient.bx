@@ -1,0 +1,46 @@
+class accessors="true" {
+	property name="portainerUrl" inject="coldbox:setting:PORTAINER_URL";
+	property name="portainerEndpointId" inject="coldbox:setting:PORTAINER_ENDPOINT_ID";
+	property name="portainerApiKey" inject="coldbox:setting:PORTAINER_TOKEN";
+	property name="logger" inject="logbox:logger:{this}";
+
+	function getServiceId( required string serviceName ) {
+		var portainerResponse = http(variables.portainerUrl & "/api/endpoints/" & variables.portainerEndpointId & "/docker/services")
+			.get()
+			.header("X-API-Key", variables.portainerApiKey)
+			.urlParam("filters", jsonSerialize({ name: [ arguments.serviceName ] }))
+			.asJSON()
+			.send();
+
+		if (arrayLen(portainerResponse)) {
+			var serviceId = portainerResponse[1].ID;
+			variables.logger.info("Retrieved service ID for " & arguments.serviceName & ": " & serviceId);
+			return serviceId;
+		}
+		variables.logger.error("Failed to retrieve service ID for " & arguments.serviceName & ".");
+		return;
+	}
+
+	function updateService( required string serviceId ) {
+		var updateResponse = http(variables.portainerUrl & "/api/endpoints/" & variables.portainerEndpointId & "/forceupdateservice")
+			.put()
+			.header("X-API-Key", variables.portainerApiKey)
+			.jsonBody(jsonSerialize({
+				pullImage: false,
+				serviceID: arguments.serviceId
+			}))
+			.asJSON()
+			.send();
+
+		var warnings = [];
+		if (isStruct(updateResponse) && updateResponse.keyExists("Warnings")) {
+			warnings = updateResponse.Warnings;
+		}
+
+		return {
+			success: isStruct(updateResponse) && updateResponse.keyExists("Warnings"),
+			warnings: warnings,
+			response: updateResponse
+		};
+	}
+}

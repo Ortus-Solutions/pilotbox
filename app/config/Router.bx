@@ -24,6 +24,9 @@ class {
 			return { "error" : false, "data" : "Welcome to my awesome API!" };
 		} );
 
+		route( "/api/rebalance/cooldowns", "api.cooldowns" ).withVerbs( [ "GET" ] );
+		route( "/api/rebalance", "api.rebalance" ).withVerbs( [ "POST" ] );
+
 		// @app_routes@
 
 		// Conventions-Based Routing

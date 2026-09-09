@@ -1,0 +1,68 @@
+class extends="coldbox.system.EventHandler" {
+
+  property name="prometheusService" inject="PrometheusService";
+  property name="cooldownStore" inject="CooldownStore";
+  property name="apiToken" inject="coldbox:setting:REBALANCE_API_TOKEN";
+
+  function cooldowns(event, rc, prc) {
+    if (!authorize(event)) {
+      event.setHTTPHeader(statusCode = 401);
+      return { error: true, message: "Unauthorized" };
+    }
+
+    var currentTime = now();
+    var data = [];
+    var cooldowns = variables.cooldownStore.getCooldowns();
+
+    for (var serviceName in cooldowns) {
+      try {
+        var lastRebalance = parseDateTime(cooldowns[serviceName]);
+        var expiresAt = dateAdd("n", 60, lastRebalance);
+        data.append({
+          service: serviceName,
+          lastRebalance: dateTimeFormat(lastRebalance, "yyyy-MM-dd'T'HH:mm:ss"),
+          expiresAt: dateTimeFormat(expiresAt, "yyyy-MM-dd'T'HH:mm:ss"),
+          remainingMinutes: max(0, dateDiff("n", currentTime, expiresAt)),
+          active: expiresAt > currentTime,
+          invalid: false
+        });
+      } catch (any exception) {
+        data.append({
+          service: serviceName,
+          lastRebalance: cooldowns[serviceName],
+          expiresAt: "",
+          remainingMinutes: 0,
+          active: false,
+          invalid: true
+        });
+      }
+    }
+
+    return { error: false, data: data };
+  }
+
+  function rebalance(event, rc, prc) {
+    if (!authorize(event)) {
+      event.setHTTPHeader(statusCode = 401);
+      return { error: true, message: "Unauthorized" };
+    }
+
+    var instance = rc.keyExists("instance") ? rc.instance : rc.get("node", "");
+    if (!len(trim(instance))) {
+      event.setHTTPHeader(statusCode = 400);
+      return { error: true, message: "A node or instance value is required." };
+    }
+
+    var result = variables.prometheusService.rebalanceNode(trim(instance));
+    event.setHTTPHeader(statusCode = result.success ? 200 : 409);
+    return { error: !result.success, data: result };
+  }
+
+  private boolean function authorize(required any event) {
+    if (!len(trim(variables.apiToken))) {
+      return false;
+    }
+
+    return event.getHTTPHeader(name = "X-API-Key", defaultValue = "") == variables.apiToken;
+  }
+}
