@@ -1,0 +1,811 @@
+
+
+<!-- Class Header -->
+<div class="class-header">
+
+	
+	<nav aria-label="breadcrumb">
+		<ol class="breadcrumb">
+			<li class="breadcrumb-item">
+				<a href="#" @click.prevent="showOverview()">📚 All Packages</a>
+			</li>
+			
+			
+			
+				
+				<li class="breadcrumb-item">
+					<a href="#" @click.prevent="currentPackage = 'models'; currentView = 'package'">📁 models</a>
+				</li>
+			
+		</ol>
+	</nav>
+
+	
+	<h1 class="class-title">
+		
+			
+				📦 PrometheusService
+			
+		
+	</h1>
+
+	
+	
+		<p class="class-description">Coordinates Prometheus metrics checks and service rebalancing.
+
+Selects one highest-memory eligible service per check, delegates the
+Portainer update, records the cooldown, and sends the Slack notification.</p>
+	
+</div>
+
+<!-- Inheritance Tree -->
+
+
+
+<!-- Implemented Interfaces -->
+
+	
+
+	
+
+
+<!-- All Known Subclasses / Subinterfaces -->
+
+
+<!-- Class Annotations -->
+<div class="section-card" id="class-annotations">
+	<h3 class="section-title">
+		<a href="#class-annotations" class="section-anchor" onclick="navigator.clipboard.writeText( window.location.href.split('#')[0] + '#class-annotations' )">
+			<i class="bi bi-tags"></i> Class Annotations
+		</a>
+	</h3>
+	<div>
+		
+		
+			
+				
+				<span class="badge bg-light text-dark border me-2 mb-2">
+					<strong>accessors</strong>:
+						
+							true
+						
+					
+				</span>
+			
+		
+		
+	</div>
+</div>
+
+
+
+<!-- Properties Section -->
+
+	<div class="section-card" id="properties">
+		<h3 class="section-title">
+			<a
+				href="#properties"
+				class="section-anchor"
+				onclick="navigator.clipboard.writeText( window.location.href.split( '#' )[ 0 ] + '#properties' )"
+			>
+				<i class="bi bi-boxes"></i> Properties
+			</a>
+		</h3>
+
+		<div class="table-responsive">
+			<table class="table table-hover">
+				<thead>
+					<tr>
+						<th>Type</th>
+						<th>Property</th>
+						<th>Default</th>
+						<th>Serializable</th>
+						<th>Required</th>
+					</tr>
+				</thead>
+				<tbody>
+					
+						
+						
+						
+						<tr>
+							<td><code>any</code></td>
+						<td>
+							<strong>cooldownStore</strong>
+							
+								<div class="text-muted small">Cooldown persistence collaborator.</div>
+							
+						
+						<div class="mt-1">
+							
+								
+							
+								
+							
+								
+							
+								
+									<span class="badge bg-light text-dark border me-1" style="font-size: 0.7rem;">
+										<strong>inject</strong>:
+											
+												CooldownStore
+											
+										
+									</span>
+								
+							
+						</div>
+						</td>
+							<td>
+								
+							</td>
+							<td>
+								<code>true</code>
+							</td>
+							<td>
+								<code>false</code>
+							</td>
+						</tr>
+					
+						
+						
+						
+						<tr>
+							<td><code>any</code></td>
+						<td>
+							<strong>dangerMemoryThreshold</strong>
+							
+								<div class="text-muted small">Memory percentage above which a node is considered overloaded.</div>
+							
+						
+						<div class="mt-1">
+							
+								
+							
+								
+							
+								
+							
+								
+									<span class="badge bg-light text-dark border me-1" style="font-size: 0.7rem;">
+										<strong>inject</strong>:
+											
+												coldbox:setting:DANGER_MEMORY_THRESHOLD
+											
+										
+									</span>
+								
+							
+						</div>
+						</td>
+							<td>
+								
+							</td>
+							<td>
+								<code>true</code>
+							</td>
+							<td>
+								<code>false</code>
+							</td>
+						</tr>
+					
+						
+						
+						
+						<tr>
+							<td><code>any</code></td>
+						<td>
+							<strong>excludedServices</strong>
+							
+								<div class="text-muted small">Comma-separated service names that must not be rebalanced.</div>
+							
+						
+						<div class="mt-1">
+							
+								
+							
+								
+							
+								
+							
+								
+									<span class="badge bg-light text-dark border me-1" style="font-size: 0.7rem;">
+										<strong>inject</strong>:
+											
+												coldbox:setting:PILOTBOX_EXCLUDE_TO_REBALANCE
+											
+										
+									</span>
+								
+							
+						</div>
+						</td>
+							<td>
+								
+							</td>
+							<td>
+								<code>true</code>
+							</td>
+							<td>
+								<code>false</code>
+							</td>
+						</tr>
+					
+						
+						
+						
+						<tr>
+							<td><code>any</code></td>
+						<td>
+							<strong>logger</strong>
+							
+								<div class="text-muted small">LogBox logger for this service.</div>
+							
+						
+						<div class="mt-1">
+							
+								
+							
+								
+							
+								
+							
+								
+									<span class="badge bg-light text-dark border me-1" style="font-size: 0.7rem;">
+										<strong>inject</strong>:
+											
+												logbox:logger:{this}
+											
+										
+									</span>
+								
+							
+						</div>
+						</td>
+							<td>
+								
+							</td>
+							<td>
+								<code>true</code>
+							</td>
+							<td>
+								<code>false</code>
+							</td>
+						</tr>
+					
+						
+						
+						
+						<tr>
+							<td><code>any</code></td>
+						<td>
+							<strong>portainerClient</strong>
+							
+								<div class="text-muted small">Portainer API collaborator.</div>
+							
+						
+						<div class="mt-1">
+							
+								
+							
+								
+							
+								
+							
+								
+									<span class="badge bg-light text-dark border me-1" style="font-size: 0.7rem;">
+										<strong>inject</strong>:
+											
+												PortainerClient
+											
+										
+									</span>
+								
+							
+						</div>
+						</td>
+							<td>
+								
+							</td>
+							<td>
+								<code>true</code>
+							</td>
+							<td>
+								<code>false</code>
+							</td>
+						</tr>
+					
+						
+						
+						
+						<tr>
+							<td><code>any</code></td>
+						<td>
+							<strong>prometheusUrl</strong>
+							
+								<div class="text-muted small">Prometheus query endpoint.</div>
+							
+						
+						<div class="mt-1">
+							
+								
+							
+								
+							
+								
+							
+								
+									<span class="badge bg-light text-dark border me-1" style="font-size: 0.7rem;">
+										<strong>inject</strong>:
+											
+												coldbox:setting:PROMETHEUS_SERVER
+											
+										
+									</span>
+								
+							
+						</div>
+						</td>
+							<td>
+								
+							</td>
+							<td>
+								<code>true</code>
+							</td>
+							<td>
+								<code>false</code>
+							</td>
+						</tr>
+					
+						
+						
+						
+						<tr>
+							<td><code>any</code></td>
+						<td>
+							<strong>slackNotifier</strong>
+							
+								<div class="text-muted small">Slack notification collaborator.</div>
+							
+						
+						<div class="mt-1">
+							
+								
+							
+								
+							
+								
+							
+								
+									<span class="badge bg-light text-dark border me-1" style="font-size: 0.7rem;">
+										<strong>inject</strong>:
+											
+												SlackNotifier
+											
+										
+									</span>
+								
+							
+						</div>
+						</td>
+							<td>
+								
+							</td>
+							<td>
+								<code>true</code>
+							</td>
+							<td>
+								<code>false</code>
+							</td>
+						</tr>
+					
+				</tbody>
+			</table>
+		</div>
+	</div>
+
+
+<!-- Constructor Section -->
+
+
+<!-- Methods Section -->
+
+	
+	
+		
+		
+		
+
+		
+
+		
+		
+
+		
+		
+
+		
+	
+		
+		
+		
+
+		
+
+		
+		
+
+		
+		
+
+		
+	
+		
+		
+		
+
+		
+
+		
+		
+
+		
+		
+			
+				
+				
+			
+		
+
+		
+	
+		
+		
+		
+
+		
+
+		
+		
+
+		
+		
+			
+				
+				
+			
+		
+
+		
+	
+		
+		
+		
+
+		
+
+		
+		
+
+		
+		
+			
+				
+				
+			
+				
+				
+			
+		
+
+		
+	
+		
+		
+		
+
+		
+
+		
+		
+
+		
+		
+			
+				
+				
+			
+		
+
+		
+	
+		
+		
+		
+
+		
+
+		
+		
+
+		
+		
+			
+				
+				
+			
+				
+				
+			
+		
+
+		
+	
+
+	<script type="application/json" id="methods-data">[{"access":"public","signature":"public Any checkSwarmMetrics()","annotations":[],"returnDoc":"","isStatic":false,"returnType":"Any","isAbstract":false,"throws":"","hint":"Checks all nodes above the configured memory threshold and updates at most\none highest-memory eligible service.","name":"checkSwarmMetrics","parameters":[]},{"access":"public","signature":"public Any getHighMemoryNodes()","annotations":[],"returnDoc":"","isStatic":false,"returnType":"Any","isAbstract":false,"throws":"","hint":"Finds nodes whose calculated memory usage exceeds the configured threshold.","name":"getHighMemoryNodes","parameters":[]},{"access":"public","signature":"public Any isSuccessfulPrometheusResponse(any response required)","annotations":[],"returnDoc":"","isStatic":false,"returnType":"Any","isAbstract":false,"throws":"","hint":"Validates the response shape required by this service.","name":"isSuccessfulPrometheusResponse","parameters":[{"type":"any","hint":"Value returned by the Prometheus HTTP client.","name":"response"}]},{"access":"public","signature":"public Any processCandidate(struct candidate required)","annotations":[],"returnDoc":"","isStatic":false,"returnType":"Any","isAbstract":false,"throws":"","hint":"Resolves, updates, and reports one selected service candidate.","name":"processCandidate","parameters":[{"type":"any","hint":"Service name, node, and Prometheus memory value.","name":"candidate"}]},{"access":"public","signature":"public Any processHighMemoryNode(struct highMemoryNode required, array excludedServices required)","annotations":[],"returnDoc":"","isStatic":false,"returnType":"Any","isAbstract":false,"throws":"","hint":"Finds the first eligible top-memory service for one overloaded node.","name":"processHighMemoryNode","parameters":[{"type":"any","hint":"Node struct containing the Prometheus instance label.","name":"highMemoryNode"},{"type":"any","hint":"Service names excluded from rebalancing.","name":"excludedServices"}]},{"access":"public","signature":"public Any rebalanceNode(string instance required)","annotations":[],"returnDoc":"","isStatic":false,"returnType":"Any","isAbstract":false,"throws":"","hint":"Evaluates and optionally rebalances one node requested by an API caller.","name":"rebalanceNode","parameters":[{"type":"any","hint":"Prometheus instance label for the node, such as swarm3.","name":"instance"}]},{"access":"public","signature":"public Any runPromQuery(string endpoint required, string promQL required)","annotations":[],"returnDoc":"","isStatic":false,"returnType":"Any","isAbstract":false,"throws":"","hint":"Executes a Prometheus instant query and converts its JSON response.","name":"runPromQuery","parameters":[{"type":"any","hint":"Prometheus query API endpoint.","name":"endpoint"},{"type":"any","hint":"PromQL expression to execute.","name":"promQL"}]}]</script>
+
+	<div class="section-card" id="methods" x-data="{
+		activeTab: 'all',
+		searchQuery: '',
+		allMethods: [],
+
+		init() {
+			const dataScript = document.getElementById( 'methods-data' );
+			if ( dataScript ) {
+				this.allMethods = JSON.parse( dataScript.textContent );
+			}
+		},
+
+		navigateToMethod( className, packageName, objectName, methodName ) {
+			this.navigateToClass( { fullname: className, package: packageName, name: objectName } );
+			this.$nextTick( () => {
+				const el = document.getElementById( 'method-' + methodName );
+				if ( el ) el.scrollIntoView( { behavior: 'smooth', block: 'center' } );
+			} );
+		},
+
+		get counts() {
+			return {
+				all: this.allMethods.length,
+				public: this.allMethods.filter( m => m.access === 'public' ).length,
+				remote: this.allMethods.filter( m => m.access === 'remote' ).length,
+				private: this.allMethods.filter( m => m.access === 'private' ).length,
+				static: this.allMethods.filter( m => m.isStatic ).length,
+				abstract: this.allMethods.filter( m => m.isAbstract ).length
+			};
+		},
+
+		get filteredMethods() {
+			let methods = this.allMethods;
+
+			if ( this.activeTab === 'public' ) {
+				methods = methods.filter( m => m.access === 'public' );
+			} else if ( this.activeTab === 'remote' ) {
+				methods = methods.filter( m => m.access === 'remote' );
+			} else if ( this.activeTab === 'private' ) {
+				methods = methods.filter( m => m.access === 'private' );
+			} else if ( this.activeTab === 'static' ) {
+				methods = methods.filter( m => m.isStatic );
+			} else if ( this.activeTab === 'abstract' ) {
+				methods = methods.filter( m => m.isAbstract );
+			}
+
+			if ( this.searchQuery.trim() ) {
+				const query = this.searchQuery.toLowerCase();
+				methods = methods.filter( m =>
+					( m.name && m.name.toLowerCase().includes( query ) )
+				);
+			}
+
+			return methods;
+		}
+	}"
+		x-init="init()"
+		>
+		
+		<div class="d-flex justify-content-between align-items-center mb-3">
+			<h3 class="section-title mb-0">
+				<a href="#methods" class="section-anchor" onclick="navigator.clipboard.writeText( window.location.href.split('#')[0] + '#methods' )">
+					<i class="bi bi-gear"></i> Methods (<span x-text="filteredMethods.length"></span>)
+				</a>
+			</h3>
+
+			<!-- Method Search -->
+			<div class="method-search" style="width: 300px;">
+				<input
+					type="text"
+					class="form-control form-control-sm"
+					placeholder="🔍 Search methods..."
+					x-model="searchQuery"
+				>
+			</div>
+		</div>
+
+		<!-- Method Tabs -->
+		<ul class="nav nav-tabs mb-3" role="tablist">
+			<li class="nav-item" role="presentation">
+				<button
+					class="nav-link"
+					:class="{ 'active': activeTab === 'all' }"
+					@click="activeTab = 'all'"
+					type="button"
+				>
+					All (<span x-text="counts.all"></span>)
+				</button>
+			</li>
+			<li class="nav-item" role="presentation">
+				<button
+					class="nav-link"
+					:class="{ 'active': activeTab === 'public' }"
+					@click="activeTab = 'public'"
+					type="button"
+				>
+					🟢 Public (<span x-text="counts.public"></span>)
+				</button>
+			</li>
+			<li class="nav-item" role="presentation" x-show="counts.remote > 0">
+				<button
+					class="nav-link"
+					:class="{ 'active': activeTab === 'remote' }"
+					@click="activeTab = 'remote'"
+					type="button"
+				>
+					🌐 Remote (<span x-text="counts.remote"></span>)
+				</button>
+			</li>
+			<li class="nav-item" role="presentation" x-show="counts.private > 0">
+				<button
+					class="nav-link"
+					:class="{ 'active': activeTab === 'private' }"
+					@click="activeTab = 'private'"
+					type="button"
+				>
+					🔒 Private (<span x-text="counts.private"></span>)
+				</button>
+			</li>
+			<li class="nav-item" role="presentation" x-show="counts.static > 0">
+				<button
+					class="nav-link"
+					:class="{ 'active': activeTab === 'static' }"
+					@click="activeTab = 'static'"
+					type="button"
+				>
+					⚡ Static (<span x-text="counts.static"></span>)
+				</button>
+			</li>
+			<li class="nav-item" role="presentation" x-show="counts.abstract > 0">
+				<button
+					class="nav-link"
+					:class="{ 'active': activeTab === 'abstract' }"
+					@click="activeTab = 'abstract'"
+					type="button"
+				>
+					📝 Abstract (<span x-text="counts.abstract"></span>)
+				</button>
+			</li>
+		</ul>
+
+		<!-- Methods List -->
+		<template x-for="method in filteredMethods" :key="method.name">
+			<div class="method-item" :id="'method-' + method.name" x-data="{ expanded: false }">
+				
+				<div
+					class="method-header"
+					@click="expanded = !expanded"
+					data-bs-toggle="tooltip"
+					data-bs-placement="top"
+					title="Click to expand/collapse method details"
+				>
+					
+					<div class="method-name">
+						<span x-show="method.access === 'public'" class="visibility-badge" title="Public">🟢</span>
+						<span x-show="method.access === 'private'" class="visibility-badge" title="Private">🔒</span>
+						<span x-show="method.access === 'package'" class="visibility-badge" title="Package">📦</span>
+						<span x-show="method.access === 'remote'" class="visibility-badge" title="Remote">🌐</span>
+						<span x-show="method.isStatic" class="visibility-badge" title="Static">⚡</span>
+						<span x-show="method.isAbstract" class="visibility-badge" title="Abstract">📝</span>
+
+						
+						<a
+							:href="'#method-' + method.name"
+							class="method-anchor"
+							@click.stop="navigator.clipboard.writeText( window.location.href.split('#')[0] + '#method-' + method.name )"
+							x-text="method.name"></a>
+
+						
+						<span class="expand-icon ms-2" x-show="!expanded">▶</span>
+						<span class="expand-icon ms-2" x-show="expanded">▼</span>
+					</div>
+
+					
+					<div class="method-signature" x-html="method.signature"></div>
+
+					
+					<div class="mt-3 mb-3" x-show="method.annotations.length > 0">
+						<template x-for="annot in method.annotations" :key="annot.key">
+							<span class="badge bg-light text-dark border me-1 mb-1">
+								<strong x-text="annot.key"></strong><span x-show="annot.value">: <span x-html="annot.formatted"></span></span>
+							</span>
+						</template>
+					</div>
+				</div>
+
+				
+				<div class="method-details" x-show="expanded" x-collapse>
+					
+					<p class="mt-2" x-show="method.hint" x-html="method.hint"></p>
+
+					
+					<template x-if="method.parameters.length > 0">
+						<div>
+							<h6 class="mt-3">Parameters:</h6>
+							<ul>
+								<template x-for="param in method.parameters" :key="param.name">
+									<li>
+										<code class="text-primary" x-text="param.name"></code>
+										<span x-show="param.type">(<code x-text="param.type"></code>)</span>
+										<span x-show="param.hint" x-text="'- ' + param.hint"></span>
+									</li>
+								</template>
+							</ul>
+						</div>
+					</template>
+
+					
+					<template x-if="method.throws">
+						<div>
+							<h6 class="mt-3">Throws:</h6>
+							<ul>
+								<template x-for="throwType in method.throws.split(',')" :key="throwType">
+									<li><code class="text-danger" x-text="throwType.trim()"></code></li>
+								</template>
+							</ul>
+						</div>
+					</template>
+
+					
+					<template x-if="method.returnDoc">
+						<div>
+							<h6 class="mt-3">Returns:</h6>
+							<p x-text="method.returnDoc"></p>
+						</div>
+					</template>
+				</div>
+			</div>
+		</template>
+
+		<!-- No Results Message -->
+		<div x-show="filteredMethods.length === 0" class="alert alert-info">
+			No methods found matching your criteria.
+		</div>
+	</div>
+
+
+<!-- Inherited Methods -->
+
+
+
+	
+	
+
+	
+	
+
+	
+	
+
+	
+	
+
+	
+	
+
+	
+	
+
+	
+	
+
+
+
+
