@@ -1,474 +1,598 @@
-<p align="center">
-	<img src="https://www.ortussolutions.com/__media/coldbox-185-logo.png">
-	<br>
-	<img src="https://www.ortussolutions.com/__media/wirebox-185.png" height="125">
-	<img src="https://www.ortussolutions.com/__media/cachebox-185.png" height="125" >
-	<img src="https://www.ortussolutions.com/__media/logbox-185.png"  height="125">
-</p>
+# PilotBox
 
-<p align="center">
-	<a href="https://github.com/ColdBox/coldbox-platform/actions/workflows/snapshot.yml"><img src="https://github.com/ColdBox/coldbox-platform/actions/workflows/snapshot.yml/badge.svg" alt="ColdBox Snapshots" /></a>
-	<a href="https://forgebox.io/view/coldbox"><img src="https://forgebox.io/api/v1/entry/coldbox/badges/downloads" alt="Total Downloads" /></a>
-	<a href="https://forgebox.io/view/coldbox"><img src="https://forgebox.io/api/v1/entry/coldbox/badges/version" alt="Latest Stable Version" /></a>
-	<a href="https://forgebox.io/view/coldbox"><img src="https://img.shields.io/badge/License-Apache2-brightgreen" alt="Apache2 License" /></a>
-</p>
+PilotBox is a ColdBox application running on BoxLang that monitors Docker Swarm node memory through Prometheus and can rebalance one eligible service through Portainer.
 
-<p align="center">
-	Copyright Since 2005 ColdBox Platform by Luis Majano and Ortus Solutions, Corp
-	<br>
-	<a href="https://www.coldbox.org">www.coldbox.org</a> |
-	<a href="https://www.ortussolutions.com">www.ortussolutions.com</a>
-</p>
+It supports three operating modes:
 
-----
+- `scheduled`: automatic checks run through the ColdBox scheduler.
+- `api`: automatic scheduling is disabled; rebalancing is triggered by API or Grafana webhooks.
+- `both`: scheduled checks and API-triggered rebalancing are enabled.
 
-# 🚀 ColdBox 8 BoxLang Application Template
+A successful service update records a cooldown and sends a Slack notification when a webhook is configured.
 
-Welcome to the modern ColdBox 8 BoxLang application template! 🎉 This template provides a solid foundation for building enterprise-grade HMVC (Hierarchical Model-View-Controller) web applications using the BoxLang runtime. Perfect for developers looking to leverage the power of ColdBox with the performance and modern features of BoxLang.
+## Architecture
 
-## ⚙️ Requirements
+```text
+Prometheus
+    |
+    | node memory and service memory queries
+    v
+PilotBox / ColdBox
+    |
+    +-- PrometheusService
+    |     +-- selects one highest-memory eligible service
+    |     +-- applies exclusions and cooldowns
+    |     +-- coordinates the update workflow
+    |
+    +-- PortainerClient ---- force-updates one Swarm service
+    +-- CooldownStore ------ persists service timestamps
+    +-- SlackNotifier ------ reports successful updates
+```
 
-Before getting started, ensure you have the following installed on your operating system:
+Main application services:
 
-1. **BoxLang OS** - Operating System Binary
-   - 📥 Installation: <https://boxlang.ortusbooks.com/getting-started/installation>
-   - 📌 Minimum Version: 1.6+
-   - 🎯 Used for: running BoxLang CLI applications and scripts at the operating system level
-2. **CommandBox** - CLI toolchain, package manager, and server runtime
-   - 📥 Installation: <https://commandbox.ortusbooks.com/setup/installation>
-   - 📌 Minimum Version: 6.0+
-   - 🎯 Used for: dependency management, server starting, testing, and task automation
-3. **Maven** - Java dependency manager *(Optional, only if you need Java dependencies)*
-   - 📥 Installation: <https://maven.apache.org/install.html>
-   - 📌 Minimum Version: 3.6+
-   - 🎯 Used for: managing Java dependencies if your project requires them
+- `app/models/PrometheusService.bx`: Prometheus queries, candidate selection, trigger modes, and orchestration.
+- `app/models/PortainerClient.bx`: Portainer service lookup and force-update requests.
+- `app/models/CooldownStore.bx`: JSON cooldown persistence and eligibility checks.
+- `app/models/SlackNotifier.bx`: optional Slack incoming-webhook notifications.
+- `app/handlers/Api.bx`: authenticated cooldown and rebalance endpoints.
+- `app/config/Scheduler.bx`: scheduled task registration.
+- `app/config/Coldbox.bx`: application settings and ColdBox configuration.
+- `app/config/Router.bx`: HTTP routes.
 
+## Requirements
 
-## ⚡ Quick Installation
+For local development:
 
-In order to work with this template, you need to have [CommandBox](https://www.ortussolutions.com/products/commandbox) and the [BoxLang](https://boxlang.ortusbooks.com/) operating system runtime installed on your machine.  CommandBox is the application server of choice for BoxLang applications.  Please note that running BoxLang web applications is different than the BoxLang OS runtime.  The BoxLang OS runtime is used to run BoxLang scripts and command line applications, while CommandBox is used to run web applications.
+- BoxLang OS runtime
+- CommandBox 6 or newer
+- Docker and Docker Compose for container testing
+- Access to the private GHCR base/image repositories when building or pulling private images
+
+The application currently uses ColdBox 8, BoxLang, WireBox, LogBox, and TestBox.
+
+## Local development
+
+Install dependencies from the repository root:
 
 ```bash
-# Create a new ColdBox application using this BoxLang template
-box coldbox create app --boxlang
-# Start up the web server
-box server start
+box install
 ```
 
-Your application will be available at `http://localhost:8080` 🌐
-
-Code to your liking and enjoy! 🎊
-
-## 📁Application Structure
-
-This ColdBox 8 application follows a clean, modern architecture with the following structure:
-
-### 🏗️ ColdBox Application (`/app/`)
-
-This folder contains the main ColdBox application code via conventions, including configuration files, event handlers, models, views, and more.  This is where you will be coding most of your application logic.
-
-```text
-🏗️ app/
-├── 🔧 config/                # Configuration files (Optional)
-│   ├── CacheBox.bx           # Caching configuration
-│   ├── ColdBox.bx            # Main framework settings
-│   ├── Router.bx             # URL routing definitions
-│   ├── Scheduler.bx          # Task scheduling
-│   └── WireBox.bx            # Dependency injection
-├── 🎮 handlers/              # Event handlers (controllers)
-├── 🛠️ helpers/               # Application helpers (Optional)
-├── 🎨 layouts/               # View layouts
-├── 📝 logs/                  # ColdBox logs (Optional)
-├── 🏗️ models/                # Business logic models
-├── 📦 modules/           # Application-specific modules (Optional)
-└── 👁️ views/                 # View templates
-```
-
-### 🌐 Public Web Root (`/public/`)
-
-This folder contains all the publicly accessible assets and the main application entry point.  The CommandBox or MiniServer or Whatever server will point to this folder as the web root.
-
-```text
-public/
-├── 📱 Application.bx         # Web-facing application Bootstrap
-├── 🎯 index.bxm              # Main entry point (Empty)
-├── 🖼️ favicon.ico            # Site icon
-├── 🤖 robots.txt             # Simplified search engine directives (modern crawlers require minimal rules)
-└── 📦 includes/              # CSS, JS, images or any resources you want
-```
-
-### 🔧 Configuration & Build
-
-Here is a top-down view of the main configuration and build files:
-
-```text
-├── 🥊 box.json               # CommandBox dependencies and project descriptor
-├── ☕︎ pom.xml                 # Maven dependencies (Optional)
-├── 🖥️ server.json            # CommandBox Server configuration
-├── 🏗️ app/                   # Your Application Code
-├── 📦 lib/                   # Application Dependencies
-│   ├── coldbox/              # ColdBox (Managed by CommandBox)
-│   ├── testbox/              # TestBox (Managed by CommandBox)
-│   ├── java/                 # Java JAR dependencies (Managed by Maven)
-│   └── modules/              # ColdBox Modules(Managed by CommandBox)
-├── ⚙️ runtime/               # BoxLang runtime environment overrides and resources
-│   ├── 🔧 boxlang.json       # Custom BoxLang configuration overrides
-│   ├── global/               # BoxLang Global Assets (Optional)
-│   │   ├── classes/          # Global BoxLang classes
-│   │   └── components/       # Global BoxLang components
-│   └── logs/                 # BoxLang logs
-├── 📚 resources/             # ColdBox/CommandBox module resources
-│    ├── 💽 migrations/          # Database migrations (cbmigrations)
-│.   ├── 🐳 docker/                # Docker configuration (Optional)
-│    ├── 🌱 seeders/             # Database seeders
-│    ├── 🌐 swagger/             # API documentation (cbswagger)
-│    └── 👨‍💻 other/               # Various module-specific resources
-└── 🧪 tests/                 # Test suites (NOT OPTIONAL)
-```
-
-## 🗺️ BoxLang Mappings
-
-This template comes pre-configured with essential BoxLang mappings in the `runtime/config/boxlang.json` file to make development seamless. These mappings provide convenient shortcuts to access different parts of your application:
-
-## ☕ Java Dependencies
-
-If your project relies on Java third-party dependencies, you can use the included Maven `pom.xml` file in the root. You can add your dependencies there and then run the `mvn install` command to download them into the `lib/java` folder (configured in the Maven `pom.xml`). The BoxLang application will automatically class load all the jars in that folder for you! 🎯
-
-You can also use the `mvn clean` command to remove all the jars. 🧹
-
-You can find Java dependencies here: <https://central.sonatype.com/>. Just grab the Maven coordinates and add them to your `pom.xml` file. 📦
-
-## ⚡ Vite Frontend Build System
-
-If you chose to use **Vite** during setup, this template includes a modern frontend build system with Vue 3 and Tailwind CSS support. Vite provides lightning-fast hot module replacement (HMR) and optimized production builds.
-
-### 📂 Asset Structure
-
-```text
-resources/
-└── assets/
-    ├── css/
-    │   └── app.css          # Main stylesheet (Tailwind)
-    └── js/
-        └── app.js           # Main JavaScript (Vue 3 app)
-
-public/
-└── includes/                # Compiled assets (generated by Vite)
-    ├── manifest.json        # Asset manifest for production
-    └── assets/
-        ├── app-[hash].css   # Compiled & hashed CSS
-        └── app-[hash].js    # Compiled & hashed JS
-```
-
-### 🚀 Using Vite
-
-#### Development Mode (Hot Module Replacement)
+Start the application with CommandBox:
 
 ```bash
-npm run dev
+box.old server start
 ```
 
-This starts the Vite development server with HMR at `http://localhost:5173`. The ColdBox application automatically detects the dev server and loads assets from it.
-
-#### Production Build
-
-```bash
-npm run build
-```
-
-Compiles and optimizes assets for production, outputting them to `public/includes/`. The generated files include content hashes for cache busting.
-
-### 📝 Including Assets in Views
-
-The `vite()` helper function automatically loads assets based on the environment:
-
-```xml
-<!--- In your Main.bxm layout --->
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    #vite([
-        "resources/assets/css/app.css",
-        "resources/assets/js/app.js"
-    ])#
-</head>
-```
-
-**Development**: Loads from Vite dev server (`http://localhost:5173`)
-**Production**: Loads compiled assets from `public/includes/assets/`
-
-### 🎨 Customizing Vite
-
-#### Change Output Directory
-
-```javascript
-coldbox({
-    input: [ "resources/assets/css/app.css", "resources/assets/js/app.js" ],
-    refresh: true,
-    publicDirectory: "public",
-    buildDirectory: "dist"      // Assets output to public/dist/
-})
-```
-
-#### Add More Entry Points:
-
-```javascript
-coldbox({
-    input: [
-        "resources/assets/css/app.css",
-        "resources/assets/js/app.js",
-        "resources/assets/js/admin.js",     // Additional JS entry
-        "resources/assets/css/admin.css"    // Additional CSS entry
-    ],
-    refresh: true
-})
-```
-
-#### Configure Refresh Paths:
-
-```javascript
-coldbox({
-    input: [ "resources/assets/css/app.css", "resources/assets/js/app.js" ],
-    refresh: [
-        "app/layouts/**",
-        "app/views/**",
-        "app/config/Router.bx",
-        "app/handlers/**/*.bx"   // Also refresh on handler changes
-    ]
-})
-```
-
-> **📚 Learn More**: Check out the [coldbox-vite-plugin documentation](https://github.com/coldbox/coldbox-vite-plugin) and [Vite documentation](https://vitejs.dev) for advanced configuration options.
-
-## 📦 Build Script (`Build.bx`)
-
-The **Build.bx** script compiles and packages your application for distribution. It creates optimized, production-ready builds that can be deployed to any environment.
-
-```bash
-boxlang Build.bx
-```
-
-### What Build.bx Does
-
-The build process performs the following steps:
-
-1. **🧹 Clean Build Directory**: Removes any existing `build/` folder and creates a fresh structure
-2. **📁 Copy Sources**: Copies application files (`app/`, `modules/`, `public/`, `runtime/`) to the build package
-3. **⊘ Smart Exclusions**: Automatically excludes:
-   - Log files and directories (`logs/`, `*.log`)
-   - System files (`.DS_Store`, `Thumbs.db`)
-   - Hidden files and folders (`.git`, `.gitignore`, etc.)
-4. **🏷️ Build ID**: Creates a build information file with project name, version, and timestamp
-5. **🔨 Compilation**: Compiles BoxLang sources in `app/` and `public/` to optimized bytecode
-6. **📦 Distribution Package**: Creates a ZIP file: `build/distributions/{projectName}-{projectVersion}.zip`
-7. **🔐 Checksums**: Generates security checksums (MD5, SHA-256, SHA-512) for integrity verification
-
-### Build Output Structure
+The application is normally available at:
 
 ```text
-build/
-├── package/                          # Staged files ready for distribution
-│   ├── app/                         # Compiled application code
-│   ├── modules/                     # Application modules
-│   ├── public/                      # Compiled public assets
-│   ├── lib/                      # Compiled Runtime Library
-│   ├── runtime/                     # Runtime configuration (without logs)
-│   └── {projectName}-{version}.md   # Build information
-└── distributions/                    # Final distribution files
-    ├── {projectName}-{version}.zip
-    ├── {projectName}-{version}.zip.md5
-    ├── {projectName}-{version}.zip.sha256
-    └── {projectName}-{version}.zip.sha512
+http://localhost:8080
 ```
 
-### Customizing the Build
+Useful local commands:
 
-You can customize what gets included or excluded by editing the `Build.bx` file's initialization section. The build script uses two configurable arrays:
+```bash
+# Restart after changing .env or application configuration
+box.old server restart
 
-#### 📦 **Sources Array** - What to Include
+# Run the complete test suite
+box testbox run
 
-Controls which directories and files get packaged in your distribution:
+# Inspect the environment loaded by CommandBox
+box.old env show
 
-```boxlang
-// Source directories to package
-variables.sources = [
-    ".cbmigrations.json",  // Database migrations state
-    "box.json",            // Project metadata
-    "app",                 // Your ColdBox application
-    "lib",             // Your LIbrary
-    "public",              // Web root with assets
-    "runtime"              // BoxLang runtime config
-];
+# Check the application health endpoint
+curl http://localhost:8080/healthcheck
 ```
 
-**To add more sources**, simply append to the array:
+When using the legacy CommandBox installation in this workspace, set the same home explicitly if needed:
 
-```boxlang
-variables.sources = [
-    ".cbmigrations.json",
-    "box.json",
-    "app",
-    "modules",
-    "public",
-    "runtime",
-    "config",              // Add custom config directory
-    "resources/database"   // Include database resources
-];
+```bash
+COMMANDBOX_HOME=/home/otisnado/.CommandBox_old box.old server restart
 ```
 
-#### 🚫 **Excludes Array** - What to Skip
+Environment changes are loaded at application startup. Restart or reinitialize ColdBox after changing `.env`.
 
-Uses **regex patterns** to exclude files/directories from the build:
+## Configuration
 
-```boxlang
-// Files and folders to exclude from the build (regex patterns)
-variables.excludes = [
-    "logs/",           // Log directories
-    "\.DS_Store$",     // macOS system files
-    "Thumbs\.db$"      // Windows system files
-];
+Copy `.env.example` to `.env` for local development. Never commit `.env` or real credentials.
+
+Important settings:
+
+| Setting | Description | Example |
+| --- | --- | --- |
+| `APPNAME` | ColdBox application name | `PilotBox` |
+| `ENVIRONMENT` | ColdBox environment profile | `development`, `staging`, `production` |
+| `BOXLANG_DEBUG` | BoxLang debug mode | `true` or `false` |
+| `REBALANCE_MODE` | Trigger mode | `scheduled`, `api`, or `both` |
+| `PROMETHEUS_SERVER` | Prometheus query endpoint | `https://prometheus.example/api/v1/query` |
+| `DANGER_MEMORY_THRESHOLD` | Node memory percentage threshold | `65` |
+| `PILOTBOX_EXCLUDE_TO_REBALANCE` | Comma-separated service exclusions | `redis,monitoring_prometheus` |
+| `PORTAINER_URL` | Portainer base URL | `https://portainer.example` |
+| `PORTAINER_ENDPOINT_ID` | Portainer Docker endpoint ID | `5` |
+| `PORTAINER_TOKEN` | Portainer API token | secret |
+| `REBALANCE_API_TOKEN` | Token for the standard API | secret |
+| `GRAFANA_WEBHOOK_TOKEN` | Token for Grafana webhook requests | secret |
+| `SLACK_WEBHOOK_URL` | Optional Slack incoming webhook | secret URL |
+| `COOLDOWN_FILE_PATH` | Cooldown JSON path | `/data/rebalance_cooldowns.json` |
+
+A typical API-only local configuration is:
+
+```dotenv
+APPNAME=PilotBox
+ENVIRONMENT=development
+BOXLANG_DEBUG=true
+REBALANCE_MODE=api
+PROMETHEUS_SERVER=https://metrics.example/prometheus/api/v1/query
+DANGER_MEMORY_THRESHOLD=65
+PILOTBOX_EXCLUDE_TO_REBALANCE=redis,monitoring_prometheus
+PORTAINER_URL=https://portainer.example
+PORTAINER_ENDPOINT_ID=5
+PORTAINER_TOKEN=replace-me
+REBALANCE_API_TOKEN=replace-me
+GRAFANA_WEBHOOK_TOKEN=replace-me
+SLACK_WEBHOOK_URL=
+COOLDOWN_FILE_PATH=/home/your-user/pilotbox/tmp_cooldowns.json
 ```
 
-**Common exclusion patterns**:
+## Rebalance behavior
 
-```boxlang
-variables.excludes = [
-    "logs/",              // Exclude all log directories
-    "\.log$",             // Exclude .log files
-    "\.tmp$",             // Exclude .tmp files
-    "test-results/",      // Exclude test output
-    "node_modules/",      // Exclude npm dependencies
-    "\.git",              // Exclude git repository
-    "\.env",              // Exclude environment files
-    "\.bak$",             // Exclude backup files
-    "resources/vite/",    // Exclude vite resources after setup
-    "resources/rest/"     // Exclude rest resources after setup
-];
+The service queries Prometheus for nodes whose calculated memory usage exceeds `DANGER_MEMORY_THRESHOLD`.
+
+For each high-memory node it queries the top five services by memory usage. A service is eligible only when:
+
+- It is not in `PILOTBOX_EXCLUDE_TO_REBALANCE`.
+- It is not within the 60-minute cooldown window.
+- Portainer can resolve the service ID.
+
+The scheduler selects the highest-memory eligible service across the high-memory nodes and updates only one service per cycle.
+
+An API or Grafana request evaluates the requested node and selects one eligible service for that node.
+
+After a successful Portainer update:
+
+1. The service timestamp is written to the cooldown JSON file.
+2. A Slack notification is sent when `SLACK_WEBHOOK_URL` is configured.
+3. Portainer warnings are retained in the result and notification.
+
+## HTTP API
+
+The API is exposed by `app/handlers/Api.bx` and routed in `app/config/Router.bx`.
+
+### Health check
+
+```http
+GET /healthcheck
 ```
 
-**Regex Pattern Tips**:
-- Use `$` to match end of string: `\.log$` matches files ending in `.log`
-- Use `/` to match directories: `logs/` matches any `logs` directory
-- Use `\.` to escape dots: `\.DS_Store$` matches `.DS_Store` files
-- Use `.*` for wildcards: `temp.*` matches anything starting with `temp`
+Example:
 
-#### 🔧 **Example: Custom Build Configuration**
+```bash
+curl http://localhost:8080/healthcheck
+```
 
-```boxlang
-function init(){
-    // ... existing code ...
+### Get cooldowns
 
-    // Custom sources for your project
-    variables.sources = [
-        ".cbmigrations.json",
-        "box.json",
-        "app",
-        "modules",
-        "public",
-        "runtime",
-        "custom-config",        // Add your custom directory
-        "static-files"          // Add static file directory
-    ];
+```http
+GET /api/rebalance/cooldowns
+X-API-Key: <REBALANCE_API_TOKEN>
+```
 
-    // Comprehensive exclusions
-    variables.excludes = [
-        "logs/",                // No log files
-        "\.DS_Store$",          // No macOS files
-        "Thumbs\.db$",          // No Windows files
-        "test-results/",        // No test outputs
-        "\.env\..*",            // No environment files
-        "resources/vite/",      // No vite setup resources
-        "resources/rest/",      // No rest setup resources
-        "resources/docker/",    // No docker setup resources
-        "Setup\.bx$"            // No setup script
-    ];
+Example:
 
-    return this;
+```bash
+curl \
+  -H "X-API-Key: ${REBALANCE_API_TOKEN}" \
+  http://localhost:8080/api/rebalance/cooldowns
+```
+
+The response contains each service, its last update, cooldown expiry, remaining minutes, and status.
+
+### Synchronous node rebalance
+
+```http
+POST /api/rebalance
+X-API-Key: <REBALANCE_API_TOKEN>
+Content-Type: application/json
+```
+
+Request body:
+
+```json
+{
+  "instance": "swarm3"
 }
 ```
 
-> **💡 Pro Tip**: Review your `variables.excludes` after running `Setup.bx` to ensure you're not packaging unnecessary setup resources!
+`node` is also accepted instead of `instance`.
 
-### Deploying Your Build:
-
-Once the build completes, you can:
-
-1. **Upload the ZIP**: Deploy `{projectName}-{version}.zip` to your server
-2. **Verify Integrity**: Use the checksum files to verify the package wasn't corrupted during transfer
-3. **Extract & Run**: Unzip on your server and start with CommandBox
+Example:
 
 ```bash
-# On your server
-unzip cbtemplate-boxlang-1.1.0.zip
-cd cbtemplate-boxlang-1.1.0
-box server start
+curl -i -X POST \
+  -H "X-API-Key: ${REBALANCE_API_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d '{"instance":"swarm3"}' \
+  http://localhost:8080/api/rebalance
 ```
 
-> **🚀 Pro Tip**: Integrate `Build.bx` into your CI/CD pipeline to automatically build and deploy your application on every release!
+This endpoint waits for the rebalance result. It returns `200` on success, `409` when no service can be rebalanced, `400` for an invalid request, and `403` when API mode is disabled.
 
-## 🐳 Dockerfile
+### Grafana webhook rebalance
 
-We have included a [`docker/Dockerfile`](docker/Dockerfile) so you can build docker containers from your source code. We have also added enhanced docker scripts in your `box.json` so you can build the docker image and run the docker image using our [CommandBox Docker](https://hub.docker.com/r/ortussolutions/commandbox) containers.
+```http
+POST /api/rebalance/grafana
+Authorization: Bearer <GRAFANA_WEBHOOK_TOKEN>
+Content-Type: application/json
+```
+
+`X-Grafana-Token`, `X-Webhook-Token`, and `X-API-Key` are also accepted for compatibility with local CommandBox and webhook configurations.
+
+Grafana payload example:
+
+```json
+{
+  "status": "firing",
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeHighMemory",
+        "instance": "swarm3"
+      },
+      "annotations": {
+        "summary": "Node memory is above threshold"
+      }
+    }
+  ]
+}
+```
+
+Example:
 
 ```bash
-# Build a docker **container**
-run-script docker:build
-# Run the container
-run-script docker:run
-# Go into the container's bash prompt
-run-script docker:bash
+curl -i -X POST \
+  -H "Authorization: Bearer ${GRAFANA_WEBHOOK_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "status":"firing",
+    "alerts":[{
+      "status":"firing",
+      "labels":{"alertname":"NodeHighMemory","instance":"swarm3"}
+    }]
+  }' \
+  http://localhost:8080/api/rebalance/grafana
 ```
 
-## 🐙 Docker Compose Stack
+Grafana requests are asynchronous. The endpoint queues one background job per unique firing node and returns `202 Accepted` immediately so Grafana does not hit its webhook timeout. Resolved alerts are ignored.
 
-We have included an improved [`docker/docker-compose.yaml`](docker/docker-compose.yml) stack that can be used to run the application in a container alongside a database. We have included support for MySQL, PostgreSQL and MSSQL. We have also included the `run-script docker:stack` command so you can compose the stack up or down with enhanced configuration and better networking.
+Expected acknowledgment:
+
+```json
+{
+  "error": false,
+  "message": "Grafana rebalance accepted for asynchronous processing.",
+  "data": {
+    "queuedNodes": ["swarm3"]
+  }
+}
+```
+
+## Grafana setup
+
+1. Set `REBALANCE_MODE=api` or `REBALANCE_MODE=both`.
+2. Set `GRAFANA_WEBHOOK_TOKEN` in the runtime environment.
+3. Create a Grafana contact point of type Webhook.
+4. Use:
+
+```text
+https://your-pilotbox-host/api/rebalance/grafana
+```
+
+5. Send the token as:
+
+```http
+Authorization: Bearer <GRAFANA_WEBHOOK_TOKEN>
+```
+
+6. Configure the alert labels so the node is available as `instance` or `node`.
+
+Grafana must be able to reach the PilotBox URL from its network. The webhook is authenticated but should still be protected by network policy, TLS, and rate limiting at the ingress layer.
+
+## Scheduled task
+
+The scheduled task is configured in `app/config/Scheduler.bx` and runs every 15 seconds when the mode is `scheduled` or `both`.
+
+```text
+REBALANCE_MODE=scheduled
+```
+
+The scheduler is not registered when the mode is `api`. The service also checks the mode internally as a second guard.
+
+Logs include source markers:
+
+```text
+[scheduler] Starting automatic swarm metrics check.
+[api] Rebalance requested node=swarm3 sourceIp=...
+[api] Rebalance completed node=swarm3 service=... success=true durationMs=...
+```
+
+## Cooldown persistence
+
+Cooldown timestamps are stored as a service-to-ISO-timestamp JSON map:
+
+```json
+{
+  "www-example_app": "2026-09-10T04:01:22"
+}
+```
+
+The default cooldown is 60 minutes. In containers, use the shared Swarm host path:
+
+```text
+/opt/shared-data/docker-stacks/ops-pilotbox/data:/data
+```
+
+The application writes:
+
+```text
+/data/rebalance_cooldowns.json
+```
+
+The shared directory must exist on every Swarm node where the service can run:
 
 ```bash
-run-script docker:stack up
-run-script docker:stack down
+mkdir -p /opt/shared-data/docker-stacks/ops-pilotbox/data
 ```
 
-## 💻 VSCode Helpers
+The JSON file is suitable for a single active scheduler. For multiple application replicas, replace it with a shared database or distributed cache with locking.
 
-We have included two vscode helpers for you:
+## Docker image
 
-* `.vscode/settings.json` - Includes introspection helpers for ColdBox and TestBox 🔍
-* `.vscode/tasks.json` - Tasks to assist in running a Test Bundle and a CommandBox Task ⚡
+The application image is built from:
 
-We have included two custom tasks:
+```text
+ghcr.io/ortus-solutions-private/ortuscloud-engine-docker:v7.20.0-boxlang
+```
 
-* `Run CommandBox Task` - Open a CommandBox task and run it 🏃‍♂️
-* `Run TestBox Bundle` - Open the bundle you want to test and then run it 🧪
+The image follows the base image application layout:
 
-To run the custom tasks open the command palette and choose `Tasks: Run Build Task` or the shortcut `⇧⌘B` 🚀
+```text
+/application
+```
 
-## 🎉 Welcome to ColdBox
+The CI Dockerfile is:
 
-ColdBox *Hierarchical* MVC is the de-facto enterprise-level [HMVC](https://en.wikipedia.org/wiki/Hierarchical_model%E2%80%93view%E2%80%93controller) framework for BoxLang and CFML developers. It's professionally backed, conventions-based, modular, highly extensible, and productive. Getting started with ColdBox is quick and painless. ColdBox takes the pain out of development by giving you a standardized methodology for development with features such as:
+```text
+.github/build/Dockerfile
+```
 
-* 📐 [Conventions instead of configuration](https://coldbox.ortusbooks.com/getting-started/conventions)
-* 🛣️ [Modern URL routing](https://coldbox.ortusbooks.com/the-basics/routing)
-* 🚀 [RESTFul APIs](https://coldbox.ortusbooks.com/the-basics/event-handlers/rendering-data)
-* 🏗️ [A hierarchical approach to MVC using ColdBox Modules](https://coldbox.ortusbooks.com/hmvc/modules)
-* 🎯 [Event-driven programming](https://coldbox.ortusbooks.com/digging-deeper/interceptors)
-* ⚡ [Async and Parallel programming constructs](https://coldbox.ortusbooks.com/digging-deeper/promises-async-programming)
-* 🧪 [Integration & Unit Testing](https://coldbox.ortusbooks.com/testing/testing-coldbox-applications)
-* 💉 [Included dependency injection](https://wirebox.ortusbooks.com)
-* 🗄️ [Caching engine and API](https://cachebox.ortusbooks.com)
-* 📝 [Logging engine](https://logbox.ortusbooks.com)
-* 🌐 [An extensive eco-system](https://forgebox.io)
-* 🎊 Much More
+Build the snapshot image locally:
 
-## 📚 Learning ColdBox
+```bash
+docker build \
+  --file .github/build/Dockerfile \
+  --tag ghcr.io/ortus-solutions-private/ops-pilotbox/app:snapshot \
+  .
+```
 
-ColdBox is the defacto standard for building modern BoxLang and ColdFusion (CFML) applications. It has the most extensive [documentation](https://coldbox.ortusbooks.com) of all modern web application frameworks. 📖
+Push it to GHCR:
 
-If you don't like reading so much, then you can try our video learning platform: [CFCasts (www.cfcasts.com)](https://www.cfcasts.com) 🎥
+```bash
+docker push ghcr.io/ortus-solutions-private/ops-pilotbox/app:snapshot
+```
 
-## 💰 ColdBox Sponsors
+The GHCR token must have permission to push to the private package.
 
-ColdBox is a professional open-source project and it is completely funded by the [community](https://patreon.com/ortussolutions) and [Ortus Solutions, Corp](https://www.ortussolutions.com). Ortus Patreons get many benefits like a cfcasts account, a FORGEBOX Pro account and so much more. If you are interested in becoming a sponsor, please visit our patronage page: [https://patreon.com/ortussolutions](https://patreon.com/ortussolutions) ❤️
+Use a specific immutable tag for production instead of reusing `snapshot`:
 
-### 🙏 THE DAILY BREAD
+```text
+ghcr.io/ortus-solutions-private/ops-pilotbox/app:2026-09-10-001
+```
 
- > "I am the way, and the truth, and the life; no one comes to the Father, but by me (JESUS)" Jn 14:1-12
+## Container deployments
+
+Compose files consume a prebuilt image. They do not build the image.
+
+- `.github/build/env/staging/docker-compose.yml`
+- `.github/build/env/production/docker-compose.yml`
+- `docker-compose.yml` for local development
+
+Override the image tag with:
+
+```bash
+PILOTBOX_IMAGE=ghcr.io/ortus-solutions-private/ops-pilotbox/app:snapshot
+```
+
+Deploy staging:
+
+```bash
+export PROMETHEUS_SERVER=https://prometheus.example/api/v1/query
+export PORTAINER_URL=https://portainer.example
+export PORTAINER_TOKEN=replace-me
+export REBALANCE_API_TOKEN=replace-me
+export GRAFANA_WEBHOOK_TOKEN=replace-me
+
+PILOTBOX_IMAGE=ghcr.io/ortus-solutions-private/ops-pilotbox/app:snapshot \
+docker compose \
+  -f .github/build/env/staging/docker-compose.yml \
+  up -d
+```
+
+Deploy production:
+
+```bash
+PILOTBOX_IMAGE=ghcr.io/ortus-solutions-private/ops-pilotbox/app:2026-09-10-001 \
+docker compose \
+  -f .github/build/env/production/docker-compose.yml \
+  up -d
+```
+
+Pull the image before starting:
+
+```bash
+docker compose -f .github/build/env/staging/docker-compose.yml pull
+```
+
+Inspect logs:
+
+```bash
+docker compose -f .github/build/env/staging/docker-compose.yml logs -f pilotbox
+```
+
+The image exposes port `8080`. The Compose files may map it to a different host port, such as `62002` for staging or `62006` for production.
+
+## Build configuration
+
+Environment-specific files live under:
+
+```text
+.github/build/env/
+├── staging/
+│   ├── .boxlang.json
+│   ├── docker-compose.yml
+│   └── server.json
+└── production/
+    ├── .boxlang.json
+    ├── docker-compose.yml
+    └── server.json
+```
+
+The environment Compose files mount their `server.json` and `.boxlang.json` into the image application directory. Keep the application directory consistent with the base image: `/application`.
+
+## Testing
+
+Run all tests:
+
+```bash
+box testbox run
+```
+
+The repository includes integration and unit bundles under `tests/specs`:
+
+- `tests/specs/integration/MainSpec.bx`
+- `tests/specs/unit/CooldownStoreSpec.bx`
+- `tests/specs/unit/PortainerClientSpec.bx`
+- `tests/specs/unit/PrometheusServiceSpec.bx`
+- `tests/specs/unit/SlackNotifierSpec.bx`
+
+Run a focused bundle when debugging:
+
+```bash
+box testbox run bundles=tests.specs.unit.CooldownStoreSpec
+```
+
+## Documentation
+
+The service classes contain DocBox annotations. Generate HTML documentation with:
+
+```bash
+box install bx-docbox
+boxlang module:docbox \
+  --source=./app/models \
+  --mapping=models \
+  --output-dir=./docs/api \
+  --project-title="PilotBox Rebalancing Services" \
+  --theme=default
+```
+
+Open the generated docs:
+
+```bash
+xdg-open docs/api/index.html
+```
+
+Or serve them locally:
+
+```bash
+python3 -m http.server 9000 --directory docs/api
+```
+
+## Troubleshooting
+
+### API returns 401
+
+Check that the request uses the correct token and that the application was restarted after changing `.env`:
+
+```bash
+box.old server restart
+```
+
+Standard API request:
+
+```http
+X-API-Key: <REBALANCE_API_TOKEN>
+```
+
+Grafana request:
+
+```http
+Authorization: Bearer <GRAFANA_WEBHOOK_TOKEN>
+```
+
+The Grafana endpoint also accepts `X-Grafana-Token`, `X-Webhook-Token`, and `X-API-Key`.
+
+### API returns 403
+
+Check `REBALANCE_MODE`. API and Grafana requests require:
+
+```text
+REBALANCE_MODE=api
+```
+
+or:
+
+```text
+REBALANCE_MODE=both
+```
+
+### Grafana reports a webhook timeout
+
+The Grafana endpoint must be:
+
+```text
+POST /api/rebalance/grafana
+```
+
+It should return `202 Accepted` immediately. Do not use the synchronous `/api/rebalance` endpoint for Grafana alerts.
+
+### Container fails with a BoxLang mapping or class resolver error
+
+Confirm that the image uses `/application`, not `/app`:
+
+```bash
+docker run --rm <image> sh -c 'pwd; ls -la /application'
+```
+
+The warm base image expects the application in `/application`.
+
+### Container fails with `ConsoleAppender` not found
+
+Do not restore custom ColdBox LogBox appender classes unless they are present in the exact ColdBox dependency installed in the image. The application uses the base image and ColdBox default logging configuration.
+
+### Cooldown data disappears
+
+Confirm that `/data` is mounted to the shared host path:
+
+```text
+/opt/shared-data/docker-stacks/ops-pilotbox/data:/data
+```
+
+The directory must exist on every Swarm node.
+
+## Security notes
+
+- Never commit `.env`, Portainer tokens, Grafana tokens, or Slack webhook URLs.
+- Rotate credentials that have appeared in shell history, logs, screenshots, or chat.
+- Use HTTPS for public API and Grafana webhook traffic.
+- Restrict the webhook endpoint at the network or ingress layer where possible.
+- Keep the Grafana token separate from the Portainer and standard API tokens.
+- Use immutable image tags in production.
+- Do not expose the cooldown dashboard or API publicly without authentication.
+- The rebalance operation can restart production services; keep `REBALANCE_MODE=api` until Grafana integration is verified.
+
+## License and ownership
+
+This project is an internal PilotBox service built with ColdBox and BoxLang. Refer to the repository and organization policies for deployment, credentials, and operational ownership.
