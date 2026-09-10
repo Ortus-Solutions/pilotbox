@@ -69,6 +69,7 @@ class {
 			PORTAINER_ENDPOINT_ID = getSystemSetting( "PORTAINER_ENDPOINT_ID", 5 ),
 			PORTAINER_TOKEN = getSystemSetting( "PORTAINER_TOKEN", "" ),
 			REBALANCE_API_TOKEN = getSystemSetting( "REBALANCE_API_TOKEN", "" ),
+			GRAFANA_WEBHOOK_TOKEN = getSystemSetting( "GRAFANA_WEBHOOK_TOKEN", "" ),
 			SLACK_WEBHOOK_URL = getSystemSetting( "SLACK_WEBHOOK_URL", "" ),
 			COOLDOWN_FILE_PATH = getSystemSetting( "COOLDOWN_FILE_PATH", expandPath( "./rebalance_cooldowns.json" ) )
 		}

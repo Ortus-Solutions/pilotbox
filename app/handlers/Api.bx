@@ -3,6 +3,7 @@ class extends="coldbox.system.EventHandler" {
   property name="prometheusService" inject="PrometheusService";
   property name="cooldownStore" inject="CooldownStore";
   property name="apiToken" inject="coldbox:setting:REBALANCE_API_TOKEN";
+  property name="grafanaWebhookToken" inject="coldbox:setting:GRAFANA_WEBHOOK_TOKEN";
   property name="rebalanceMode" inject="coldbox:setting:REBALANCE_MODE";
 
   function cooldowns(event, rc, prc) {
@@ -79,11 +80,101 @@ class extends="coldbox.system.EventHandler" {
     return { error: !result.success, data: result };
   }
 
+  function grafana(event, rc, prc) {
+    if (!authorizeGrafana(event)) {
+      event.setHTTPHeader(statusCode = 401);
+      return { error: true, message: "Unauthorized" };
+    }
+
+    if (!variables.prometheusService.isModeEnabled("api")) {
+      event.setHTTPHeader(statusCode = 403);
+      return { error: true, message: "API-triggered rebalancing is disabled.", mode: variables.rebalanceMode };
+    }
+
+    if (!isArray(rc.alerts)) {
+      event.setHTTPHeader(statusCode = 400);
+      return { error: true, message: "Grafana payload must contain an alerts array." };
+    }
+
+    var results = [];
+    var sourceIp = cgi.keyExists("remote_addr") ? cgi.remote_addr : "unknown";
+    var forwardedFor = event.getHTTPHeader(header = "X-Forwarded-For", defaultValue = "");
+
+    for (var alertIndex = 1; alertIndex <= arrayLen(rc.alerts); alertIndex++) {
+      var alert = rc.alerts[alertIndex];
+      if (!isStruct(alert) || alert.keyExists("status") && lcase(alert.status) != "firing") {
+        continue;
+      }
+
+      var labels = alert.keyExists("labels") && isStruct(alert.labels) ? alert.labels : {};
+      var instance = labels.keyExists("instance") ? labels.instance : "";
+      if (!len(trim(instance)) && labels.keyExists("node")) {
+        instance = labels.node;
+      }
+
+      if (!len(trim(instance))) {
+        results.append({ success: false, message: "Alert has no labels.instance or labels.node." });
+        continue;
+      }
+
+      results.append(
+        variables.prometheusService.rebalanceNode(trim(instance), sourceIp, forwardedFor)
+      );
+    }
+
+    if (arrayLen(results) == 0) {
+      return { error: false, message: "No firing Grafana alerts required a rebalance.", data: [] };
+    }
+
+    return { error: false, data: results };
+  }
+
   private boolean function authorize(required any event) {
     if (!len(trim(variables.apiToken))) {
       return false;
     }
 
     return event.getHTTPHeader(header = "X-API-Key", defaultValue = "") == variables.apiToken;
+  }
+
+  private boolean function authorizeGrafana(required any event) {
+    var expectedToken = trim(variables.grafanaWebhookToken);
+    if (!len(expectedToken)) {
+      expectedToken = trim(getSetting("GRAFANA_WEBHOOK_TOKEN", ""));
+    }
+    if (!len(expectedToken)) {
+      expectedToken = trim(getSystemSetting("GRAFANA_WEBHOOK_TOKEN", ""));
+    }
+    if (!len(expectedToken) && server.system.environment.keyExists("GRAFANA_WEBHOOK_TOKEN")) {
+      expectedToken = trim(server.system.environment.GRAFANA_WEBHOOK_TOKEN);
+    }
+    if (!len(expectedToken)) {
+      expectedToken = trim(variables.apiToken);
+    }
+
+    if (!len(expectedToken)) {
+      return false;
+    }
+
+    var authorization = trim(event.getHTTPHeader(header = "Authorization", defaultValue = ""));
+    var bearerToken = reReplaceNoCase(authorization, "^Bearer\\s+", "");
+    var grafanaToken = trim(event.getHTTPHeader(header = "X-Grafana-Token", defaultValue = ""));
+    var webhookToken = trim(event.getHTTPHeader(header = "X-Webhook-Token", defaultValue = ""));
+    var apiToken = trim(event.getHTTPHeader(header = "X-API-Key", defaultValue = ""));
+
+    if (!len(authorization) && cgi.keyExists("http_authorization")) {
+      bearerToken = reReplaceNoCase(trim(cgi.http_authorization), "^Bearer\\s+", "");
+    }
+    if (!len(grafanaToken) && cgi.keyExists("http_x_grafana_token")) {
+      grafanaToken = trim(cgi.http_x_grafana_token);
+    }
+    if (!len(webhookToken) && cgi.keyExists("http_x_webhook_token")) {
+      webhookToken = trim(cgi.http_x_webhook_token);
+    }
+
+    return bearerToken == expectedToken ||
+      grafanaToken == expectedToken ||
+      webhookToken == expectedToken ||
+      apiToken == expectedToken;
   }
 }
