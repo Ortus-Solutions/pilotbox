@@ -33,6 +33,7 @@ class accessors="true" {
    * @return void
    */
   function checkSwarmMetrics() {
+    variables.logger.info("[scheduler] Starting automatic swarm metrics check.");
     var excludedServices = len(trim(variables.excludedServices))
       ? listToArray(variables.excludedServices, ",")
       : [];
@@ -61,6 +62,7 @@ class accessors="true" {
    * @return struct containing success, node, candidate, service ID, warnings, and message.
    */
   function rebalanceNode(required string instance) {
+    variables.logger.info("[api] Starting manual rebalance for node " & arguments.instance & ".");
     var excludedServices = len(trim(variables.excludedServices))
       ? listToArray(variables.excludedServices, ",")
       : [];
