@@ -28,6 +28,6 @@
     "openbrowser":"false",
     "trayEnable":"false",
     "scripts":{
-        "onServerInitialInstall":"install bx-esapi,bx-docbox"
+        "onServerInitialInstall":"install bx-esapi"
     }
 }
