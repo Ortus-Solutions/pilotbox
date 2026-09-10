@@ -64,6 +64,7 @@ class {
 			PROMETHEUS_SERVER = getSystemSetting( "PROMETHEUS_SERVER", "" ),
 			PILOTBOX_EXCLUDE_TO_REBALANCE = getSystemSetting( "PILOTBOX_EXCLUDE_TO_REBALANCE", "" ),
 			DANGER_MEMORY_THRESHOLD = getSystemSetting( "DANGER_MEMORY_THRESHOLD", 65 ),
+			REBALANCE_MODE = getSystemSetting( "REBALANCE_MODE", "scheduled" ),
 			PORTAINER_URL = getSystemSetting( "PORTAINER_URL", "" ),
 			PORTAINER_ENDPOINT_ID = getSystemSetting( "PORTAINER_ENDPOINT_ID", 5 ),
 			PORTAINER_TOKEN = getSystemSetting( "PORTAINER_TOKEN", "" ),

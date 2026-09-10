@@ -3,6 +3,7 @@ class extends="coldbox.system.EventHandler" {
   property name="prometheusService" inject="PrometheusService";
   property name="cooldownStore" inject="CooldownStore";
   property name="apiToken" inject="coldbox:setting:REBALANCE_API_TOKEN";
+  property name="rebalanceMode" inject="coldbox:setting:REBALANCE_MODE";
 
   function cooldowns(event, rc, prc) {
     if (!authorize(event)) {
@@ -45,6 +46,15 @@ class extends="coldbox.system.EventHandler" {
     if (!authorize(event)) {
       event.setHTTPHeader(statusCode = 401);
       return { error: true, message: "Unauthorized" };
+    }
+
+    if (!variables.prometheusService.isModeEnabled("api")) {
+      event.setHTTPHeader(statusCode = 403);
+      return {
+        error: true,
+        message: "API-triggered rebalancing is disabled.",
+        mode: variables.rebalanceMode
+      };
     }
 
     var instance = "";

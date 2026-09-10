@@ -1,6 +1,7 @@
 class {
 
 	property name="prometheusService" inject="PrometheusService";
+	property name="rebalanceMode" inject="coldbox:setting:REBALANCE_MODE";
 
 	/**
 	 * Configure the ColdBox Scheduler
@@ -8,6 +9,12 @@ class {
 	 */
 	function configure(){
 		var scheduledService = variables.prometheusService;
+		var mode = lcase( trim( variables.rebalanceMode ) );
+
+		if ( mode != "scheduled" && mode != "both" ) {
+			return;
+		}
+
 		/**
 		 * --------------------------------------------------------------------------
 		 * Configuration Methods

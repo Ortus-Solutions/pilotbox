@@ -15,6 +15,8 @@ class accessors="true" {
   property name="prometheusUrl" inject="coldbox:setting:PROMETHEUS_SERVER";
   /** Memory percentage above which a node is considered overloaded. */
   property name="dangerMemoryThreshold" inject="coldbox:setting:DANGER_MEMORY_THRESHOLD";
+  /** Rebalance trigger mode: scheduled, api, or both. */
+  property name="rebalanceMode" inject="coldbox:setting:REBALANCE_MODE";
   /** Comma-separated service names that must not be rebalanced. */
   property name="excludedServices" inject="coldbox:setting:PILOTBOX_EXCLUDE_TO_REBALANCE";
   /** LogBox logger for this service. */
@@ -33,6 +35,11 @@ class accessors="true" {
    * @return void
    */
   function checkSwarmMetrics() {
+    if (!isModeEnabled("scheduled")) {
+      variables.logger.info("[scheduler] Automatic check skipped; mode=" & variables.rebalanceMode & ".");
+      return;
+    }
+
     variables.logger.info("[scheduler] Starting automatic swarm metrics check.");
     var excludedServices = len(trim(variables.excludedServices))
       ? listToArray(variables.excludedServices, ",")
@@ -111,6 +118,17 @@ class accessors="true" {
       warnings: result.warnings,
       message: result.message
     };
+  }
+
+  /**
+   * Determines whether a rebalance trigger is enabled by configuration.
+   *
+   * @mode Trigger name: scheduled or api.
+   * @return boolean indicating whether the trigger is enabled.
+   */
+  function isModeEnabled(required string mode) {
+    var configuredMode = lcase(trim(variables.rebalanceMode));
+    return configuredMode == "both" || configuredMode == lcase(trim(arguments.mode));
   }
 
   /**
