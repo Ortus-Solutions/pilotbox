@@ -61,8 +61,14 @@ class accessors="true" {
    * @instance Prometheus instance label for the node, such as swarm3.
    * @return struct containing success, node, candidate, service ID, warnings, and message.
    */
-  function rebalanceNode(required string instance) {
-    variables.logger.info("[api] Starting manual rebalance for node " & arguments.instance & ".");
+  function rebalanceNode(required string instance, string sourceIp = "", string forwardedFor = "") {
+    var startedAt = getTickCount();
+    variables.logger.info(
+      "[api] Rebalance requested" &
+      " node=" & arguments.instance &
+      " sourceIp=" & (len(arguments.sourceIp) ? arguments.sourceIp : "unknown") &
+      " forwardedFor=" & (len(arguments.forwardedFor) ? arguments.forwardedFor : "none")
+    );
     var excludedServices = len(trim(variables.excludedServices))
       ? listToArray(variables.excludedServices, ",")
       : [];
@@ -72,6 +78,12 @@ class accessors="true" {
     );
 
     if (candidate.isEmpty()) {
+      variables.logger.warn(
+        "[api] Rebalance skipped" &
+        " node=" & arguments.instance &
+        " reason=no-eligible-service" &
+        " durationMs=" & (getTickCount() - startedAt)
+      );
       return {
         success: false,
         node: arguments.instance,
@@ -80,6 +92,17 @@ class accessors="true" {
     }
 
     var result = processCandidate(candidate);
+    variables.logger.info(
+      "[api] Rebalance completed" &
+      " node=" & arguments.instance &
+      " service=" & candidate.name &
+      " serviceId=" & result.serviceId &
+      " memoryGb=" & (round(val(candidate.memory[2]) * 100) / 100) &
+      " success=" & result.success &
+      " message=" & result.message &
+      " warnings=" & (arrayLen(result.warnings) ? arrayToList(result.warnings, " | ") : "none") &
+      " durationMs=" & (getTickCount() - startedAt)
+    );
     return {
       success: result.success,
       node: arguments.instance,

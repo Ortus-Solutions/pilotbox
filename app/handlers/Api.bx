@@ -58,7 +58,13 @@ class extends="coldbox.system.EventHandler" {
       return { error: true, message: "A node or instance value is required." };
     }
 
-    var result = variables.prometheusService.rebalanceNode(trim(instance));
+    var sourceIp = cgi.keyExists("remote_addr") ? cgi.remote_addr : "unknown";
+    var forwardedFor = event.getHTTPHeader(header = "X-Forwarded-For", defaultValue = "");
+    var result = variables.prometheusService.rebalanceNode(
+      trim(instance),
+      sourceIp,
+      forwardedFor
+    );
     event.setHTTPHeader(statusCode = result.success ? 200 : 409);
     return { error: !result.success, data: result };
   }
