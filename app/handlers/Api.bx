@@ -96,7 +96,8 @@ class extends="coldbox.system.EventHandler" {
       return { error: true, message: "Grafana payload must contain an alerts array." };
     }
 
-    var results = [];
+    var queuedNodes = [];
+    var queuedInstances = {};
     var sourceIp = cgi.keyExists("remote_addr") ? cgi.remote_addr : "unknown";
     var forwardedFor = event.getHTTPHeader(header = "X-Forwarded-For", defaultValue = "");
 
@@ -113,20 +114,36 @@ class extends="coldbox.system.EventHandler" {
       }
 
       if (!len(trim(instance))) {
-        results.append({ success: false, message: "Alert has no labels.instance or labels.node." });
         continue;
       }
 
-      results.append(
-        variables.prometheusService.rebalanceNode(trim(instance), sourceIp, forwardedFor)
-      );
+      instance = trim(instance);
+      if (queuedInstances.keyExists(instance)) {
+        continue;
+      }
+
+      queuedInstances[instance] = true;
+      queuedNodes.append(instance);
+
+      var rebalanceService = variables.prometheusService;
+      var queuedInstance = instance;
+      var queuedSourceIp = sourceIp;
+      var queuedForwardedFor = forwardedFor;
+      executorGet("io-tasks").submit(() => {
+        rebalanceService.rebalanceNode(queuedInstance, queuedSourceIp, queuedForwardedFor);
+      });
     }
 
-    if (arrayLen(results) == 0) {
+    if (arrayLen(queuedNodes) == 0) {
       return { error: false, message: "No firing Grafana alerts required a rebalance.", data: [] };
     }
 
-    return { error: false, data: results };
+    event.setHTTPHeader(statusCode = 202);
+    return {
+      error: false,
+      message: "Grafana rebalance accepted for asynchronous processing.",
+      data: { queuedNodes: queuedNodes }
+    };
   }
 
   private boolean function authorize(required any event) {
