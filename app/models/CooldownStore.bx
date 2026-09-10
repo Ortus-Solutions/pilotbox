@@ -1,11 +1,30 @@
+/**
+ * Persists service rebalance timestamps in a JSON cooldown file.
+ *
+ * A service remains unavailable for 60 minutes after a successful update.
+ *
+ * @author PilotBox
+ */
 class accessors="true" {
+	/** Absolute path to the service cooldown JSON file. */
 	property name="cooldownFilePath" inject="coldbox:setting:COOLDOWN_FILE_PATH";
+	/** LogBox logger for cooldown operations. */
 	property name="logger" inject="logbox:logger:{this}";
 
+	/**
+	 * Returns the configured cooldown file path.
+	 *
+	 * @return string absolute cooldown file path.
+	 */
 	function getCooldownFilePath() {
 		return variables.cooldownFilePath;
 	}
 
+	/**
+	 * Reads and parses the service-to-timestamp cooldown map.
+	 *
+	 * @return struct keyed by service name, or an empty struct when unavailable.
+	 */
 	function getCooldowns() {
 		if (fileExists(variables.cooldownFilePath)) {
 			try {
@@ -18,6 +37,13 @@ class accessors="true" {
 		return {};
 	}
 
+	/**
+	 * Determines whether a service is eligible for rebalancing.
+	 *
+	 * @serviceName Service being considered.
+	 * @excludedServices Service names that must never be updated.
+	 * @return boolean indicating whether the service may be updated.
+	 */
 	function canRebalance( required string serviceName, required array excludedServices ) {
 		// 1. Check Exclusion List
 		for (var excludedIndex = 1; excludedIndex <= arrayLen(arguments.excludedServices); excludedIndex++) {
@@ -29,7 +55,7 @@ class accessors="true" {
 
 		// 2. Check Cooldown File (1 hour)
 		var cooldownData = getCooldowns();
-		
+
 		if (cooldownData.keyExists(arguments.serviceName)) {
 			try {
 				var lastRebalance = parseDateTime(cooldownData[arguments.serviceName]);
@@ -48,6 +74,12 @@ class accessors="true" {
 		return true;
 	}
 
+	/**
+	 * Records the current timestamp after a successful service update.
+	 *
+	 * @serviceName Successfully updated service name.
+	 * @return void
+	 */
 	function recordRebalance( required string serviceName ) {
 		var cooldownData = getCooldowns();
 		cooldownData[arguments.serviceName] = dateTimeFormat(now(), "yyyy-MM-dd'T'HH:mm:ss");

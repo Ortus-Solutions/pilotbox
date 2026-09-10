@@ -1,7 +1,25 @@
+/**
+ * Sends service rebalance notifications to a Slack incoming webhook.
+ *
+ * Notifications are disabled when the webhook setting is empty, and delivery
+ * failures are logged without failing the rebalance operation.
+ *
+ * @author PilotBox
+ */
 class accessors="true" {
+	/** Slack incoming webhook URL. */
 	property name="slackWebhookUrl" inject="coldbox:setting:SLACK_WEBHOOK_URL";
+	/** LogBox logger for notification failures. */
 	property name="logger" inject="logbox:logger:{this}";
 
+	/**
+	 * Sends a formatted notification for a completed service rebalance.
+	 *
+	 * @candidate Selected service and node data.
+	 * @serviceId Portainer service identifier.
+	 * @warnings Warnings returned by Portainer.
+	 * @return void
+	 */
 	function notifySlack(required struct candidate, required string serviceId, required array warnings) {
 		if (!len(trim(variables.slackWebhookUrl))) {
 			return;

@@ -1,9 +1,25 @@
+
+/**
+ * Encapsulates Portainer service lookup and force-update requests.
+ *
+ * @author PilotBox
+ */
 class accessors="true" {
+	/** Portainer base URL. */
 	property name="portainerUrl" inject="coldbox:setting:PORTAINER_URL";
+	/** Portainer environment endpoint identifier. */
 	property name="portainerEndpointId" inject="coldbox:setting:PORTAINER_ENDPOINT_ID";
+	/** API key sent to Portainer. */
 	property name="portainerApiKey" inject="coldbox:setting:PORTAINER_TOKEN";
+	/** LogBox logger for Portainer operations. */
 	property name="logger" inject="logbox:logger:{this}";
 
+	/**
+	 * Finds a Portainer service ID by its Swarm service name.
+	 *
+	 * @serviceName Docker Swarm service name.
+	 * @return string service ID, or an empty value when not found.
+	 */
 	function getServiceId( required string serviceName ) {
 		var portainerResponse = http(variables.portainerUrl & "/api/endpoints/" & variables.portainerEndpointId & "/docker/services")
 			.get()
@@ -21,6 +37,12 @@ class accessors="true" {
 		return;
 	}
 
+	/**
+	 * Requests a force update for a Portainer service.
+	 *
+	 * @serviceId Portainer service identifier.
+	 * @return struct with success, warnings, and the raw Portainer response.
+	 */
 	function updateService( required string serviceId ) {
 		var updateResponse = http(variables.portainerUrl & "/api/endpoints/" & variables.portainerEndpointId & "/forceupdateservice")
 			.put()
