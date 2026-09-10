@@ -47,7 +47,12 @@ class extends="coldbox.system.EventHandler" {
       return { error: true, message: "Unauthorized" };
     }
 
-    var instance = rc.keyExists("instance") ? rc.instance : rc.get("node", "");
+    var instance = "";
+    if (rc.keyExists("instance")) {
+      instance = rc.instance;
+    } else if (rc.keyExists("node")) {
+      instance = rc.node;
+    }
     if (!len(trim(instance))) {
       event.setHTTPHeader(statusCode = 400);
       return { error: true, message: "A node or instance value is required." };
