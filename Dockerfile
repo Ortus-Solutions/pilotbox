@@ -1,18 +1,21 @@
-FROM ghcr.io/ortus-solutions-private/ortuscloud-engine-docker:v7.20.0-boxlang
+ARG BASE_IMAGE=ghcr.io/ortus-solutions-private/ortuscloud-engine-docker:v7.20.0-boxlang
+FROM ${BASE_IMAGE}
 
-# Environment variables
-ENV BOX_SERVER_APP_CFENGINE=boxlang@1
-ENV COOLDOWN_FILE_PATH=/data/rebalance_cooldowns.json
+ENV APP_DIR=/application \
+    PORT=8080
 
-# Copy application files
-COPY ./ /app/
+ENV COOLDOWN_FILE_PATH=/data/rebalance_cooldowns.json \
+	HEALTHCHECK_URI="http://127.0.0.1:${PORT}/healthcheck"
 
-# Install dependencies (e.g. bx-esapi)
-RUN cd /app && box install
+COPY . ${APP_DIR}
 
-# Ensure data directory exists for cooldown persistence
-RUN mkdir -p /data && chown -R 1000:1000 /data
-VOLUME /data
+WORKDIR ${APP_DIR}
 
-# Expose web port
+RUN box update --system --force \
+	&& box install --production \
+	&& mkdir -p /data \
+	&& chown -R 1000:1000 /data
+
+VOLUME ["/data"]
+
 EXPOSE 8080

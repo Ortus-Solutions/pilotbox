@@ -1,0 +1,13 @@
+.git
+.github
+.devcontainer
+.env
+.env.*
+tests
+tmp_cooldowns.json
+public/rebalance_cooldowns.json
+runtime/logs
+app/logs
+*.log
+getServiceId.json
+serviceMetricsQuery.json

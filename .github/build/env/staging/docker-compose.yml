@@ -1,0 +1,29 @@
+services:
+  pilotbox:
+    image: ghcr.io/ortus-solutions-private/ops-pilotbox/app:snapshot
+    ports:
+      - "62002:8080"
+    environment:
+      APPNAME: ${APPNAME:-PilotBox}
+      ENVIRONMENT: ${ENVIRONMENT:-staging}
+      BOXLANG_DEBUG: ${BOXLANG_DEBUG:-true}
+      REBALANCE_MODE: ${REBALANCE_MODE:-api}
+      PROMETHEUS_SERVER: ${PROMETHEUS_SERVER:?PROMETHEUS_SERVER is required}
+      DANGER_MEMORY_THRESHOLD: ${DANGER_MEMORY_THRESHOLD:-65}
+      PILOTBOX_EXCLUDE_TO_REBALANCE: ${PILOTBOX_EXCLUDE_TO_REBALANCE:-}
+      PORTAINER_URL: ${PORTAINER_URL:?PORTAINER_URL is required}
+      PORTAINER_ENDPOINT_ID: ${PORTAINER_ENDPOINT_ID:-5}
+      PORTAINER_TOKEN: ${PORTAINER_TOKEN:?PORTAINER_TOKEN is required}
+      REBALANCE_API_TOKEN: ${REBALANCE_API_TOKEN:?REBALANCE_API_TOKEN is required}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      COOLDOWN_FILE_PATH: /data/rebalance_cooldowns.json
+    volumes:
+      - /opt/shared-data/docker-stacks/ops-pilotbox/data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/healthcheck || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
