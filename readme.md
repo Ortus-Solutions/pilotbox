@@ -240,7 +240,14 @@ Grafana payload example:
       "status": "firing",
       "labels": {
         "alertname": "NodeHighMemory",
-        "instance": "swarm3"
+        "instance": "swarm1"
+      }
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeHighMemory",
+        "instance": "swarm2"
       },
       "annotations": {
         "summary": "Node memory is above threshold"
@@ -258,10 +265,10 @@ curl -i -X POST \
   -H "Content-Type: application/json" \
   -d '{
     "status":"firing",
-    "alerts":[{
-      "status":"firing",
-      "labels":{"alertname":"NodeHighMemory","instance":"swarm3"}
-    }]
+    "alerts":[
+      {"status":"firing","labels":{"alertname":"NodeHighMemory","instance":"swarm1"}},
+      {"status":"firing","labels":{"alertname":"NodeHighMemory","instance":"swarm2"}}
+    ]
   }' \
   http://localhost:8080/api/rebalance/grafana
 ```
@@ -275,10 +282,19 @@ Expected acknowledgment:
   "error": false,
   "message": "Grafana rebalance accepted for asynchronous processing.",
   "data": {
-    "queuedNodes": ["swarm3"]
+    "queuedNodes": ["swarm1", "swarm2"]
   }
 }
 ```
+
+For a grouped Grafana notification, check the application logs for a separate entry for every queued node:
+
+```text
+[api] Rebalance requested node=swarm1 sourceIp=...
+[api] Rebalance requested node=swarm2 sourceIp=...
+```
+
+Each request is followed by a node-specific `Rebalance completed` or `Rebalance skipped` entry. After confirming grouped delivery, restore the Grafana rule expression and its normal `for` duration before returning it to production.
 
 ## Grafana setup
 

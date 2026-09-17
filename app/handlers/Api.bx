@@ -96,13 +96,32 @@ class extends="coldbox.system.EventHandler" {
       return { error: true, message: "Grafana payload must contain an alerts array." };
     }
 
-    var queuedNodes = [];
-    var queuedInstances = {};
+    var queuedNodes = getQueuedGrafanaNodes(rc.alerts);
     var sourceIp = cgi.keyExists("remote_addr") ? cgi.remote_addr : "unknown";
     var forwardedFor = event.getHTTPHeader(header = "X-Forwarded-For", defaultValue = "");
 
-    for (var alertIndex = 1; alertIndex <= arrayLen(rc.alerts); alertIndex++) {
-      var alert = rc.alerts[alertIndex];
+    for (var nodeIndex = 1; nodeIndex <= arrayLen(queuedNodes); nodeIndex++) {
+      queueGrafanaRebalance(queuedNodes[nodeIndex], sourceIp, forwardedFor);
+    }
+
+    if (arrayLen(queuedNodes) == 0) {
+      return { error: false, message: "No firing Grafana alerts required a rebalance.", data: [] };
+    }
+
+    event.setHTTPHeader(statusCode = 202);
+    return {
+      error: false,
+      message: "Grafana rebalance accepted for asynchronous processing.",
+      data: { queuedNodes: queuedNodes }
+    };
+  }
+
+  function getQueuedGrafanaNodes(required array alerts) {
+    var queuedNodes = [];
+    var queuedInstances = {};
+
+    for (var alertIndex = 1; alertIndex <= arrayLen(arguments.alerts); alertIndex++) {
+      var alert = arguments.alerts[alertIndex];
       if (!isStruct(alert) || alert.keyExists("status") && lcase(alert.status) != "firing") {
         continue;
       }
@@ -118,32 +137,28 @@ class extends="coldbox.system.EventHandler" {
       }
 
       instance = trim(instance);
-      if (queuedInstances.keyExists(instance)) {
-        continue;
+      if (!queuedInstances.keyExists(instance)) {
+        queuedInstances[instance] = true;
+        queuedNodes.append(instance);
       }
-
-      queuedInstances[instance] = true;
-      queuedNodes.append(instance);
-
-      var rebalanceService = variables.prometheusService;
-      var queuedInstance = instance;
-      var queuedSourceIp = sourceIp;
-      var queuedForwardedFor = forwardedFor;
-      executorGet("io-tasks").submit(() => {
-        rebalanceService.rebalanceNode(queuedInstance, queuedSourceIp, queuedForwardedFor);
-      });
     }
 
-    if (arrayLen(queuedNodes) == 0) {
-      return { error: false, message: "No firing Grafana alerts required a rebalance.", data: [] };
-    }
+    return queuedNodes;
+  }
 
-    event.setHTTPHeader(statusCode = 202);
-    return {
-      error: false,
-      message: "Grafana rebalance accepted for asynchronous processing.",
-      data: { queuedNodes: queuedNodes }
-    };
+  private function queueGrafanaRebalance(
+    required string instance,
+    required string sourceIp,
+    required string forwardedFor
+  ) {
+    var rebalanceService = variables.prometheusService;
+    executorGet("io-tasks").submit(() => {
+      rebalanceService.rebalanceNode(
+        arguments.instance,
+        arguments.sourceIp,
+        arguments.forwardedFor
+      );
+    });
   }
 
   private boolean function authorize(required any event) {

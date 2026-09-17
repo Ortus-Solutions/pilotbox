@@ -1,0 +1,38 @@
+class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
+
+	function beforeAll() {
+		super.beforeAll();
+	}
+
+	function run() {
+		describe(
+			"Grafana webhook",
+			function() {
+				beforeEach(
+					function() {
+						setup();
+						var handlerService = getController().getHandlerService();
+						variables.api = handlerService.getHandler( handlerService.getHandlerBean( "api.grafana" ),
+								getRequestContext() );
+					}
+				);
+
+				it(
+					"selects every distinct firing node in a grouped alert",
+					function() {
+						var queuedNodes = variables.api.getQueuedGrafanaNodes(
+								[
+									{ status: "firing", labels: { instance: "swarm1" } },
+									{ status: "firing", labels: { instance: "swarm2" } },
+									{ status: "resolved", labels: { instance: "swarm3" } },
+									{ status: "firing", labels: { instance: "swarm1" } }
+								]
+							);
+
+						expect( queuedNodes ).toBe( [ "swarm1", "swarm2"] );
+					}
+				);
+			}
+		);
+	}
+}
