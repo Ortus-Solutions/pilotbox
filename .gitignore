@@ -3,6 +3,7 @@
 settings.xml
 WEB-INF
 build/**
+site/**
 
 # Engines + Database + CBFS + Secrets
 .tmp/**

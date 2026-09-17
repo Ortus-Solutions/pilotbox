@@ -486,10 +486,56 @@ box testbox run bundles=tests.specs.unit.CooldownStoreSpec
 
 ## Documentation
 
-The service classes contain DocBox annotations. Generate HTML documentation with:
+The project uses BxSites as the documentation portal. It combines Markdown guides with generated ColdBox and DocBox API reference pages.
+
+Install the documentation modules:
 
 ```bash
-box install bx-docbox
+box install
+install-bx-module bx-sites
+install-bx-module bx-docbox
+
+# Make the installed BoxLang CLI modules available to the shell
+export PATH="$HOME/.boxlang/bin:$PATH"
+```
+
+The site configuration is in `bxsites.yaml`. Content lives under `docs/`, and generated output is written to `site/`.
+
+Build and serve the documentation:
+
+```bash
+bxSites coldbox --appRoot=app
+bxSites docbox \
+  --mappings:models=app/models \
+  --projectTitle="PilotBox API" \
+  --pagePathPrefix=api/docbox \
+  --tags=api,docbox
+bxSites build
+bxSites serve
+```
+
+Or use the project scripts:
+
+```bash
+box run-script docs:build
+box run-script docs:serve
+box run-script docs:doctor
+box run-script docs:audit
+```
+
+The site includes:
+
+- Handwritten local-development, configuration, Docker, rebalancing, Grafana, cooldown, and troubleshooting guides.
+- `bxSites coldbox` output for routes, handlers, models, modules, and scheduler configuration.
+- `bxSites docbox` output for the documented service classes under `app/models`.
+- Static search, Markdown extensions, MCP index output, and a responsive Bootstrap theme.
+
+The generated site is not committed. Open the local preview at the URL printed by `bxSites serve`.
+
+For direct DocBox output without BxSites, the service classes contain DocBox annotations. Generate standalone HTML documentation with:
+
+```bash
+install-bx-module bx-docbox
 boxlang module:docbox \
   --source=./app/models \
   --mapping=models \

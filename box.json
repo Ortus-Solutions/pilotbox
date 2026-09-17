@@ -16,7 +16,9 @@
     "devDependencies":{
         "testbox":"*",
         "route-visualizer":"*",
-        "commandbox-boxlang":"*"
+        "commandbox-boxlang":"*",
+        "bx-sites":"1.0.0-snapshot",
+        "bx-docbox":"*"
     },
     "installPathConventions":{
         "modules":"lib/modules"
@@ -29,6 +31,10 @@
     "scripts":{
         "format":"!boxlang format --source app/,tests/specs/,*.bx",
         "format:check":"!boxlang format --check --source app/,tests/specs/,*.bx",
+        "docs:build":"!bxSites coldbox --appRoot=app && !bxSites docbox --mappings:models=app/models --projectTitle=\"PilotBox API\" --pagePathPrefix=api/docbox --tags=api,docbox && !bxSites build",
+        "docs:serve":"!bxSites serve",
+        "docs:doctor":"!bxSites doctor",
+        "docs:audit":"!bxSites coldbox --appRoot=app && !bxSites docbox --mappings:models=app/models --projectTitle=\"PilotBox API\" --pagePathPrefix=api/docbox --tags=api,docbox && !bxSites build && !bxSites audit",
         "docker:build":"!docker build --no-cache -t my-coldbox-app -f ./docker/Dockerfile ./",
         "docker:run":"!docker run -it -p 8080:8080 my-coldbox-app",
         "docker:bash":"!docker run -it my-coldbox-app /bin/bash",
