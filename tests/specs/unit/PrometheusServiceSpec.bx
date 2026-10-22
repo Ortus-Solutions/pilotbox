@@ -33,6 +33,155 @@ class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
 					})
 				).toBeFalse();
 			});
+
+			it( "sorts getNodeServices descending by memory usage", function() {
+				prepareMock( variables.prometheusService );
+				variables.prometheusService.$(
+					method = "runPromQuery",
+					returns = {
+						status: "success",
+						data: {
+							result: [
+								{ metric: { container_label_com_docker_swarm_service_name: "svc_low" }, value: [ 1000, "0.50" ] },
+								{ metric: { container_label_com_docker_swarm_service_name: "svc_high" }, value: [ 1000, "3.50" ] },
+								{ metric: { container_label_com_docker_swarm_service_name: "svc_mid" }, value: [ 1000, "1.75" ] }
+							]
+						}
+					}
+				);
+
+				var services = variables.prometheusService.getNodeServices({ node: "swarm1" });
+				expect( services ).toHaveLength( 3 );
+				expect( services[ 1 ].name ).toBe( "svc_high" );
+				expect( services[ 2 ].name ).toBe( "svc_mid" );
+				expect( services[ 3 ].name ).toBe( "svc_low" );
+			});
+
+			it( "skips excluded services and selects the next highest usage service in processHighMemoryNode", function() {
+				prepareMock( variables.prometheusService );
+				variables.prometheusService.$(
+					method = "runPromQuery",
+					returns = {
+						status: "success",
+						data: {
+							result: [
+								{ metric: { container_label_com_docker_swarm_service_name: "svc_heavy" }, value: [ 1000, "4.00" ] },
+								{ metric: { container_label_com_docker_swarm_service_name: "svc_medium" }, value: [ 1000, "2.00" ] },
+								{ metric: { container_label_com_docker_swarm_service_name: "svc_light" }, value: [ 1000, "1.00" ] }
+							]
+						}
+					}
+				);
+
+				var candidate = variables.prometheusService.processHighMemoryNode(
+					{ node: "swarm1" },
+					[ "svc_heavy" ]
+				);
+
+				expect( candidate.name ).toBe( "svc_medium" );
+				expect( candidate.memory[ 2 ] ).toBe( "2.00" );
+			});
+
+			it( "rebalances the next most resource usage service when the top service is in the excluded list", function() {
+				prepareMock( variables.prometheusService );
+				variables.prometheusService.$(
+					method = "runPromQuery",
+					returns = {
+						status: "success",
+						data: {
+							result: [
+								{ metric: { container_label_com_docker_swarm_service_name: "svc_excluded" }, value: [ 1000, "5.00" ] },
+								{ metric: { container_label_com_docker_swarm_service_name: "svc_target" }, value: [ 1000, "3.00" ] },
+								{ metric: { container_label_com_docker_swarm_service_name: "svc_other" }, value: [ 1000, "1.00" ] }
+							]
+						}
+					}
+				);
+
+				variables.prometheusService.setExcludedServices( "svc_excluded" );
+
+				var mockPortainer = createMock( "app.models.PortainerClient" );
+				mockPortainer.$( method = "getServiceId", returns = "target-id-123" );
+				mockPortainer.$( method = "updateService", returns = { success: true, warnings: [] } );
+				variables.prometheusService.setPortainerClient( mockPortainer );
+
+				var mockSlack = createMock( "app.models.SlackNotifier" );
+				mockSlack.$( method = "notifySlack" );
+				variables.prometheusService.setSlackNotifier( mockSlack );
+
+				var mockCooldown = createMock( "app.models.CooldownStore" );
+				mockCooldown.$( method = "canRebalance", callback = function( serviceName, excludedServices ) {
+					return !arguments.excludedServices.find( arguments.serviceName );
+				} );
+				mockCooldown.$( method = "recordRebalance" );
+				variables.prometheusService.setCooldownStore( mockCooldown );
+
+				var result = variables.prometheusService.rebalanceNode( "swarm1" );
+				expect( result.success ).toBeTrue();
+				expect( result.candidate.name ).toBe( "svc_target" );
+				expect( result.serviceId ).toBe( "target-id-123" );
+			});
+
+			it( "proceeds to the next candidate if Portainer update fails on the first eligible candidate", function() {
+				prepareMock( variables.prometheusService );
+				variables.prometheusService.$(
+					method = "runPromQuery",
+					returns = {
+						status: "success",
+						data: {
+							result: [
+								{ metric: { container_label_com_docker_swarm_service_name: "svc_fail" }, value: [ 1000, "4.00" ] },
+								{ metric: { container_label_com_docker_swarm_service_name: "svc_success" }, value: [ 1000, "2.00" ] }
+							]
+						}
+					}
+				);
+
+				variables.prometheusService.setExcludedServices( "" );
+
+				var mockPortainer = createMock( "app.models.PortainerClient" );
+				mockPortainer.$( method = "getServiceId", callback = function( serviceName ) {
+					return arguments.serviceName == "svc_fail" ? "" : "success-id-456";
+				} );
+				mockPortainer.$( method = "updateService", returns = { success: true, warnings: [] } );
+				variables.prometheusService.setPortainerClient( mockPortainer );
+
+				var mockSlack = createMock( "app.models.SlackNotifier" );
+				mockSlack.$( method = "notifySlack" );
+				variables.prometheusService.setSlackNotifier( mockSlack );
+
+				var mockCooldown = createMock( "app.models.CooldownStore" );
+				mockCooldown.$( method = "canRebalance", returns = true );
+				mockCooldown.$( method = "recordRebalance" );
+				variables.prometheusService.setCooldownStore( mockCooldown );
+
+				var result = variables.prometheusService.rebalanceNode( "swarm1" );
+				expect( result.success ).toBeTrue();
+				expect( result.candidate.name ).toBe( "svc_success" );
+				expect( result.serviceId ).toBe( "success-id-456" );
+			});
+
+			it( "returns failure when all candidates are in the excluded list", function() {
+				prepareMock( variables.prometheusService );
+				variables.prometheusService.$(
+					method = "runPromQuery",
+					returns = {
+						status: "success",
+						data: {
+							result: [
+								{ metric: { container_label_com_docker_swarm_service_name: "svc_ex1" }, value: [ 1000, "4.00" ] },
+								{ metric: { container_label_com_docker_swarm_service_name: "svc_ex2" }, value: [ 1000, "2.00" ] }
+							]
+						}
+					}
+				);
+
+				variables.prometheusService.setExcludedServices( "svc_ex1,svc_ex2" );
+
+				var result = variables.prometheusService.rebalanceNode( "swarm1" );
+				expect( result.success ).toBeFalse();
+				expect( result.message ).toBe( "No eligible service could be rebalanced for this node." );
+			});
 		});
 	}
 }

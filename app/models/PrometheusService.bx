@@ -45,21 +45,59 @@ class accessors="true" {
       ? listToArray(variables.excludedServices, ",")
       : [];
     var highMemoryNodes = getHighMemoryNodes();
-    var candidate = {};
+
+    if (highMemoryNodes.isEmpty()) {
+      variables.logger.info("[scheduler] Cluster is healthy. No nodes exceed memory threshold.");
+      return;
+    }
+
+    // Sort overloaded nodes descending by memory usage percentage
+    highMemoryNodes.sort((a, b) => {
+      return val(b.percent) - val(a.percent);
+    });
 
     for (var nodeIndex = 1; nodeIndex <= arrayLen(highMemoryNodes); nodeIndex++) {
-      var nodeCandidate = processHighMemoryNode(highMemoryNodes[nodeIndex], excludedServices);
-      if (
-        !nodeCandidate.isEmpty() &&
-        (candidate.isEmpty() || val(nodeCandidate.memory[2]) > val(candidate.memory[2]))
-      ) {
-        candidate = nodeCandidate;
+      var currentNode = highMemoryNodes[nodeIndex];
+      var candidates = getNodeServices(currentNode);
+
+      for (var serviceIndex = 1; serviceIndex <= arrayLen(candidates); serviceIndex++) {
+        var candidate = candidates[serviceIndex];
+
+        if (!variables.cooldownStore.canRebalance(candidate.name, excludedServices)) {
+          variables.logger.info(
+            "[scheduler] Skipping service " & candidate.name &
+            " (" & (round(val(candidate.memory[2]) * 100) / 100) & " GB): in exclusion list or active cooldown." &
+            " Proceeding to next candidate."
+          );
+          continue;
+        }
+
+        variables.logger.info(
+          "[scheduler] Attempting rebalance for candidate" &
+          " node=" & currentNode.node &
+          " service=" & candidate.name &
+          " memoryGb=" & (round(val(candidate.memory[2]) * 100) / 100)
+        );
+
+        var result = processCandidate(candidate);
+        if (result.success) {
+          variables.logger.info(
+            "[scheduler] Rebalance completed" &
+            " node=" & currentNode.node &
+            " service=" & candidate.name &
+            " serviceId=" & result.serviceId
+          );
+          return;
+        }
+
+        variables.logger.warn(
+          "[scheduler] Rebalance failed for " & candidate.name &
+          ": " & result.message & ". Proceeding to next candidate."
+        );
       }
     }
 
-    if (!candidate.isEmpty()) {
-      processCandidate(candidate);
-    }
+    variables.logger.warn("[scheduler] No eligible service could be rebalanced for overloaded nodes.");
   }
 
   /**
@@ -79,16 +117,13 @@ class accessors="true" {
     var excludedServices = len(trim(variables.excludedServices))
       ? listToArray(variables.excludedServices, ",")
       : [];
-    var candidate = processHighMemoryNode(
-      { node: arguments.instance },
-      excludedServices
-    );
 
-    if (candidate.isEmpty()) {
+    var candidates = getNodeServices({ node: arguments.instance });
+    if (candidates.isEmpty()) {
       variables.logger.warn(
         "[api] Rebalance skipped" &
         " node=" & arguments.instance &
-        " reason=no-eligible-service" &
+        " reason=no-services-found" &
         " durationMs=" & (getTickCount() - startedAt)
       );
       return {
@@ -98,25 +133,64 @@ class accessors="true" {
       };
     }
 
-    var result = processCandidate(candidate);
-    variables.logger.info(
-      "[api] Rebalance completed" &
+    for (var serviceIndex = 1; serviceIndex <= arrayLen(candidates); serviceIndex++) {
+      var candidate = candidates[serviceIndex];
+
+      if (!variables.cooldownStore.canRebalance(candidate.name, excludedServices)) {
+        variables.logger.info(
+          "[api] Skipping service " & candidate.name &
+          " (" & (round(val(candidate.memory[2]) * 100) / 100) & " GB): in exclusion list or active cooldown." &
+          " Proceeding to next candidate."
+        );
+        continue;
+      }
+
+      variables.logger.info(
+        "[api] Attempting rebalance for candidate" &
+        " node=" & arguments.instance &
+        " service=" & candidate.name &
+        " memoryGb=" & (round(val(candidate.memory[2]) * 100) / 100)
+      );
+
+      var result = processCandidate(candidate);
+      if (result.success) {
+        variables.logger.info(
+          "[api] Rebalance completed" &
+          " node=" & arguments.instance &
+          " service=" & candidate.name &
+          " serviceId=" & result.serviceId &
+          " memoryGb=" & (round(val(candidate.memory[2]) * 100) / 100) &
+          " success=" & result.success &
+          " message=" & result.message &
+          " warnings=" & (arrayLen(result.warnings) ? arrayToList(result.warnings, " | ") : "none") &
+          " durationMs=" & (getTickCount() - startedAt)
+        );
+        return {
+          success: true,
+          node: arguments.instance,
+          candidate: candidate,
+          serviceId: result.serviceId,
+          warnings: result.warnings,
+          message: result.message
+        };
+      }
+
+      variables.logger.warn(
+        "[api] Rebalance failed for " & candidate.name &
+        ": " & result.message & ". Proceeding to next most resource usage service."
+      );
+    }
+
+    variables.logger.warn(
+      "[api] Rebalance skipped" &
       " node=" & arguments.instance &
-      " service=" & candidate.name &
-      " serviceId=" & result.serviceId &
-      " memoryGb=" & (round(val(candidate.memory[2]) * 100) / 100) &
-      " success=" & result.success &
-      " message=" & result.message &
-      " warnings=" & (arrayLen(result.warnings) ? arrayToList(result.warnings, " | ") : "none") &
+      " reason=no-eligible-service-rebalanced" &
       " durationMs=" & (getTickCount() - startedAt)
     );
     return {
-      success: result.success,
+      success: false,
       node: arguments.instance,
-      candidate: candidate,
-      serviceId: result.serviceId,
-      warnings: result.warnings,
-      message: result.message
+      message: "No eligible service could be rebalanced for this node."
     };
   }
 
@@ -169,6 +243,40 @@ class accessors="true" {
   }
 
   /**
+   * Retrieves the top 5 memory consumer services for a node, sorted descending by memory usage.
+   *
+   * @highMemoryNode Node struct containing the Prometheus instance label.
+   * @return array of candidate structs [{ node, name, memory }].
+   */
+  function getNodeServices(required struct highMemoryNode) {
+    var nodeServiceQuery = 'sort_desc(topk(5,round(sum by (container_label_com_docker_swarm_service_name) (container_memory_working_set_bytes{instance="' & arguments.highMemoryNode.node & '", container_label_com_docker_swarm_service_name!=""})/1073741824,0.01)))';
+    var response = runPromQuery(variables.prometheusUrl, nodeServiceQuery);
+    var candidates = [];
+
+    if (!isSuccessfulPrometheusResponse(response)) {
+      variables.logger.warn("Could not identify services for node " & arguments.highMemoryNode.node & ".");
+      return [];
+    }
+
+    for (var serviceIndex = 1; serviceIndex <= arrayLen(response.data.result); serviceIndex++) {
+      var serviceData = response.data.result[serviceIndex];
+      var serviceName = serviceData.metric.container_label_com_docker_swarm_service_name;
+      candidates.append({
+        node: arguments.highMemoryNode.node,
+        name: serviceName,
+        memory: serviceData.value
+      });
+    }
+
+    // Ensure strict descending order by memory usage
+    candidates.sort((a, b) => {
+      return val(b.memory[2]) - val(a.memory[2]);
+    });
+
+    return candidates;
+  }
+
+  /**
    * Finds the first eligible top-memory service for one overloaded node.
    *
    * @highMemoryNode Node struct containing the Prometheus instance label.
@@ -176,29 +284,16 @@ class accessors="true" {
    * @return struct candidate or an empty struct when no candidate is eligible.
    */
   function processHighMemoryNode(required struct highMemoryNode, required array excludedServices) {
-    var nodeServiceQuery = 'topk(5,round(sum by (container_label_com_docker_swarm_service_name) (container_memory_working_set_bytes{instance="' & arguments.highMemoryNode.node & '", container_label_com_docker_swarm_service_name!=""})/1073741824,0.01))';
-    var response = runPromQuery(variables.prometheusUrl, nodeServiceQuery);
-    var candidate = {};
+    var candidates = getNodeServices(arguments.highMemoryNode);
 
-    if (!isSuccessfulPrometheusResponse(response)) {
-      variables.logger.warn("Could not identify services for node " & arguments.highMemoryNode.node & ".");
-      return {};
-    }
-
-    for (var serviceIndex = 1; serviceIndex <= arrayLen(response.data.result); serviceIndex++) {
-      var serviceData = response.data.result[serviceIndex];
-      var serviceName = serviceData.metric.container_label_com_docker_swarm_service_name;
-      if (variables.cooldownStore.canRebalance(serviceName, arguments.excludedServices)) {
-        candidate = {
-          node: arguments.highMemoryNode.node,
-          name: serviceName,
-          memory: serviceData.value
-        };
-        break;
+    for (var serviceIndex = 1; serviceIndex <= arrayLen(candidates); serviceIndex++) {
+      var candidate = candidates[serviceIndex];
+      if (variables.cooldownStore.canRebalance(candidate.name, arguments.excludedServices)) {
+        return candidate;
       }
     }
 
-    return candidate;
+    return {};
   }
 
   /**
