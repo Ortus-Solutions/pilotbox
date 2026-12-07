@@ -1,0 +1,227 @@
+name: PilotBox CI/CD
+
+# Only on Development we build snapshots
+on:
+  push:
+    branches:
+      - development
+      - main
+  workflow_dispatch:
+    inputs:
+      run_tests:
+        description: Run the test suite before building and deploying
+        type: choice
+        options:
+          - run
+          - skip
+        required: true
+        default: run
+
+# Cancel running builds if another push to branch is made while this build is running
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  PROJECT_NAME: "pilotbox"
+  DOCKER_IMAGE_NAMESPACE: "ortus-solutions-private"
+  DOCKER_STACK_NAME: "ops-pilotbox"
+  DOCKER_IMAGE_NAME: "app"
+
+jobs:
+  #############################################
+  # Tests gate the build unless a manual run explicitly skips them.
+  #############################################
+  tests:
+    name: Syntax Check & TestBox Suite
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_tests == 'run' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Setup BoxLang CLI & MiniServer
+        uses: ortus-boxlang/setup-boxlang@main
+        with:
+          modules: bx-cli,bx-esapi
+
+      - name: Install Dependencies
+        run: box install
+
+      - name: Syntax Check
+        run: |
+          boxlang check --source app --quiet
+          boxlang check --source tests/specs --quiet
+          boxlang check --source packages/pilotbox --quiet
+
+      - name: Run TestBox Suite via MiniServer
+        run: |
+          boxlang-miniserver \
+            --port 8899 \
+            --webroot ./public \
+            --configPath ./runtime/boxlang.json \
+            --rewrites index.bxm &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8899/healthcheck >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+          curl -fsS "http://127.0.0.1:8899/tests/runner.bxm?reporter=text"
+          RESULTS=$(curl -fsS "http://127.0.0.1:8899/tests/runner.bxm?reporter=json")
+          FAILED=$(echo "$RESULTS" | jq '.totalFail + .totalError')
+          echo "Total failed + errored specs: $FAILED"
+          test "$FAILED" -eq 0
+
+  #############################################
+  # Build App and Docker Image
+  #############################################
+  build:
+    name: Build
+    needs: tests
+    if: ${{ !cancelled() && (needs.tests.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.run_tests == 'skip' && needs.tests.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      deployments: write
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      # bx-cli is the BoxLang CommandBox (`box`)
+      - name: Setup BoxLang CLI
+        uses: ortus-boxlang/setup-boxlang@main
+        with:
+          modules: bx-cli
+
+      - name: Setup Environment Variables For Build Process
+        id: current_version
+        run: |
+          export PACKAGE_VERSION=$( cat box.json | jq '.version' -r )
+          echo "VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+          box package set version=@build.version@+@build.number@
+          # main or snapshot
+          echo "Github Ref is $GITHUB_REF"
+          echo "BRANCH=main" >> $GITHUB_ENV
+          echo "DEPLOY_TIER=production" >> $GITHUB_ENV
+          echo "DOCKER_IMAGE_TAG=latest" >> $GITHUB_ENV
+          echo "DOCKER_VERSION_TAG=${PACKAGE_VERSION}.${GITHUB_RUN_NUMBER}" >> $GITHUB_ENV
+          echo "PORTAINER_URL=https://portainer.ortuscloud.io:9000" >> $GITHUB_ENV
+          if [ "$GITHUB_REF" == 'refs/heads/development' ]; then
+            echo "BRANCH=development" >> $GITHUB_ENV
+            echo "DEPLOY_TIER=staging" >> $GITHUB_ENV
+            echo "DOCKER_IMAGE_TAG=snapshot" >> $GITHUB_ENV
+            echo "DOCKER_VERSION_TAG=$PACKAGE_VERSION-snapshot" >> $GITHUB_ENV
+            echo "PORTAINER_URL=https://portainer.ortushq.com" >> $GITHUB_ENV
+          fi
+
+      - name: Install Production Dependencies
+        run: box install --production
+
+      - name: Build ${{ env.PROJECT_NAME }}
+        run: boxlang Build.bx
+
+      - name: Upload Build Artifacts
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.PROJECT_NAME }}
+          path: |
+            build/distributions/*.zip
+
+      - name: Set up Docker Buildx
+        id: buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Github Container Registry Login
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: publisher
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build image and push to GitHub Container Registry
+        id: docker_build
+        uses: docker/build-push-action@v6
+        with:
+          # Disabling provenance check due to https://community.fly.io/t/images-built-with-the-latest-docker-buildx-and-or-github-actions-work-again/10816
+          provenance: false
+          builder: ${{ steps.buildx.outputs.name }}
+          file: .github/build/Dockerfile
+          context: .
+          tags: |
+            ghcr.io/${{ github.repository }}/${{ env.DOCKER_IMAGE_NAME }}:${{ env.DOCKER_IMAGE_TAG }}
+            ghcr.io/${{ github.repository }}/${{ env.DOCKER_IMAGE_NAME }}:${{ env.DOCKER_VERSION_TAG }}
+          push: true
+
+      - name: Image digest
+        run: echo "${{ steps.docker_build.outputs.digest }}"
+
+  #############################################
+  # Deploy Application via Portainer Stack
+  #############################################
+  deploy:
+    name: Deploy Application
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Environment Variables For Deploy Process
+        run: |
+          echo "PORTAINER_URL=https://portainer.ortuscloud.io:9000" >> $GITHUB_ENV
+          echo "DEPLOY_TIER=production" >> $GITHUB_ENV
+          if [ "$GITHUB_REF" == 'refs/heads/development' ]; then
+            echo "DEPLOY_TIER=staging" >> $GITHUB_ENV
+            echo "PORTAINER_URL=https://portainer.ortushq.com" >> $GITHUB_ENV
+          fi
+
+      - name: Update Portainer Stack Services
+        uses: ortus-solutions-private/gh-action-portainer-stacks@v2.0.2
+        with:
+          portainerURL: ${{ env.PORTAINER_URL }}
+          username: ${{ secrets.PORTAINER_DEPLOY_USERNAME }}
+          password: ${{ secrets.PORTAINER_DEPLOY_PASSWORD }}
+          stackName: ${{ env.DOCKER_STACK_NAME }}
+          deployTier: ${{ env.DEPLOY_TIER }}
+
+      - name: Inform Slack
+        if: ${{ secrets.SLACK_WEBHOOK_URL != '' && always() }}
+        uses: rtCamp/action-slack-notify@v2
+        env:
+          SLACK_CHANNEL: coding
+          SLACK_COLOR: ${{ job.status }}
+          SLACK_ICON_EMOJI: ":bell:"
+          SLACK_MESSAGE: '${{ env.PROJECT_NAME }} Built with ${{ job.status }}!'
+          SLACK_TITLE: "${{ env.PROJECT_NAME }} Build"
+          SLACK_USERNAME: CI
+          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
