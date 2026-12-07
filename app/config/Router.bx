@@ -14,6 +14,7 @@ class {
 
     get( "/api/rebalance/cooldowns", "api.cooldowns" );
     post( "/api/rebalance/grafana", "api.grafana" );
+    post( "/api/rebalance/check", "api.check" );
     post( "/api/rebalance", "api.rebalance" );
 
     route( ":handler/:action?" ).end();

@@ -37,7 +37,8 @@ variables.moduleSettings = {
 Mounted under `/pilotbox` by default:
 
 - `GET  /pilotbox/cooldowns` — Cooldown & configuration dashboard
-- `GET  /pilotbox/api/rebalance/cooldowns` — JSON cooldown status (`X-API-Key`)
-- `POST /pilotbox/api/rebalance` — Trigger rebalance for a specific node (`X-API-Key`)
+- `GET  /pilotbox/api/rebalance/cooldowns` — JSON cooldown status (`X-API-Key` or `Authorization: Bearer`)
+- `POST /pilotbox/api/rebalance/check` — General cluster-wide (or node-specific) rebalance check without Grafana (`X-API-Key` or `Authorization: Bearer`)
+- `POST /pilotbox/api/rebalance` — Trigger rebalance for a specific node (`X-API-Key` or `Authorization: Bearer`)
 - `POST /pilotbox/api/rebalance/grafana` — Grafana alerting webhook (`Authorization: Bearer <token>`)
 - `GET  /pilotbox/healthcheck` — Module health check

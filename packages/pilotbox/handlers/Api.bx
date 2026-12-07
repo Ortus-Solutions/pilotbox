@@ -84,6 +84,65 @@ class extends="coldbox.system.EventHandler" {
 		return { error : !result.success, data : result };
 	}
 
+	function check( event, rc, prc ) {
+		if ( !authorize( event ) ) {
+			event.setHTTPHeader( statusCode = 401 );
+			return { error : true, message : "Unauthorized" };
+		}
+
+		if ( !variables.prometheusService.isModeEnabled( "api" ) ) {
+			event.setHTTPHeader( statusCode = 403 );
+			return {
+				error   : true,
+				message : "API-triggered rebalancing is disabled.",
+				mode    : variables.moduleSettings.rebalanceMode
+			};
+		}
+
+		var instance = "";
+		if ( rc.keyExists( "instance" ) ) {
+			instance = trim( rc.instance );
+		} else if ( rc.keyExists( "node" ) ) {
+			instance = trim( rc.node );
+		}
+
+		var runAsync = rc.keyExists( "async" ) && isBoolean( rc.async ) && rc.async;
+		var sourceIp = cgi.keyExists( "remote_addr" ) ? cgi.remote_addr : "unknown";
+		var forwardedFor = event.getHTTPHeader( header = "X-Forwarded-For", defaultValue = "" );
+
+		if ( runAsync ) {
+			var rebalanceService = variables.prometheusService;
+			var appLogger = variables.logger;
+			executorGet( "io-tasks" ).submit( () => {
+				try {
+					if ( len( instance ) ) {
+						rebalanceService.rebalanceNode( instance, sourceIp, forwardedFor );
+					} else {
+						rebalanceService.checkSwarmMetrics( ignoreMode = true );
+					}
+				} catch ( any exception ) {
+					appLogger.error( "[api] Asynchronous check failed: " & exception.message, exception );
+				}
+			} );
+
+			event.setHTTPHeader( statusCode = 202 );
+			return {
+				error   : false,
+				message : "Rebalance check accepted for asynchronous processing.",
+				data    : { async : true, node : instance }
+			};
+		}
+
+		if ( len( instance ) ) {
+			var nodeResult = variables.prometheusService.rebalanceNode( instance, sourceIp, forwardedFor );
+			event.setHTTPHeader( statusCode = nodeResult.success ? 200 : 409 );
+			return { error : !nodeResult.success, data : nodeResult };
+		}
+
+		var clusterResult = variables.prometheusService.checkSwarmMetrics( ignoreMode = true );
+		return { error : false, data : clusterResult };
+	}
+
 	function grafana( event, rc, prc ) {
 		if ( !authorizeGrafana( event ) ) {
 			event.setHTTPHeader( statusCode = 401 );
@@ -187,7 +246,11 @@ class extends="coldbox.system.EventHandler" {
 			return false;
 		}
 
-		return event.getHTTPHeader( header = "X-API-Key", defaultValue = "" ) == expectedToken;
+		var apiKey = trim( event.getHTTPHeader( header = "X-API-Key", defaultValue = "" ) );
+		var authorization = trim( event.getHTTPHeader( header = "Authorization", defaultValue = "" ) );
+		var bearerToken = reReplaceNoCase( authorization, "^Bearer\s+", "" );
+
+		return apiKey == expectedToken || ( len( bearerToken ) && bearerToken == expectedToken );
 	}
 
 	private boolean function authorizeGrafana( required any event ) {

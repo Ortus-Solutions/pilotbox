@@ -29,10 +29,14 @@ class accessors="true" {
 		return max( 1, val( variables.moduleSettings.maxFallbackServices ?: 5 ) );
 	}
 
-	function checkSwarmMetrics() {
-		if ( !isModeEnabled( "scheduled" ) ) {
+	struct function checkSwarmMetrics( boolean ignoreMode = false ) {
+		if ( !arguments.ignoreMode && !isModeEnabled( "scheduled" ) ) {
 			variables.logger.info( "[scheduler] Automatic check skipped; mode=" & getRebalanceMode() & "." );
-			return;
+			return {
+				checked    : false,
+				rebalanced : false,
+				message    : "Scheduled rebalancing is disabled."
+			};
 		}
 
 		variables.logger.info( "[scheduler] Starting automatic swarm metrics check." );
@@ -41,7 +45,11 @@ class accessors="true" {
 
 		if ( highMemoryNodes.isEmpty() ) {
 			variables.logger.info( "[scheduler] Cluster is healthy. No nodes exceed memory threshold." );
-			return;
+			return {
+				checked    : true,
+				rebalanced : false,
+				message    : "Cluster is healthy. No nodes exceed memory threshold."
+			};
 		}
 
 		highMemoryNodes.sort( ( a, b ) => val( b.percent ) - val( a.percent ) );
@@ -57,11 +65,24 @@ class accessors="true" {
 			);
 
 			if ( rebalanceAttempt.success ) {
-				return;
+				return {
+					checked    : true,
+					rebalanced : true,
+					node       : rebalanceAttempt.node,
+					candidate  : rebalanceAttempt.candidate,
+					serviceId  : rebalanceAttempt.serviceId,
+					warnings   : rebalanceAttempt.warnings,
+					message    : rebalanceAttempt.message
+				};
 			}
 		}
 
 		variables.logger.warn( "[scheduler] No eligible service could be rebalanced for overloaded nodes." );
+		return {
+			checked    : true,
+			rebalanced : false,
+			message    : "No eligible service could be rebalanced for overloaded nodes."
+		};
 	}
 
 	function rebalanceNode( required string instance, string sourceIp = "", string forwardedFor = "" ) {

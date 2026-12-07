@@ -36,12 +36,17 @@ class accessors="true" {
    * Checks all nodes above the configured memory threshold and updates at most
    * one highest-memory eligible service.
    *
-   * @return void
+   * @ignoreMode When true, bypasses the scheduled-mode check (used by API triggers).
+   * @return struct summarizing whether the cluster was checked and if a service was rebalanced.
    */
-  function checkSwarmMetrics() {
-    if (!isModeEnabled("scheduled")) {
+  struct function checkSwarmMetrics( boolean ignoreMode = false ) {
+    if ( !arguments.ignoreMode && !isModeEnabled( "scheduled" ) ) {
       variables.logger.info("[scheduler] Automatic check skipped; mode=" & variables.rebalanceMode & ".");
-      return;
+      return {
+        checked: false,
+        rebalanced: false,
+        message: "Scheduled rebalancing is disabled."
+      };
     }
 
     variables.logger.info("[scheduler] Starting automatic swarm metrics check.");
@@ -52,7 +57,11 @@ class accessors="true" {
 
     if (highMemoryNodes.isEmpty()) {
       variables.logger.info("[scheduler] Cluster is healthy. No nodes exceed memory threshold.");
-      return;
+      return {
+        checked: true,
+        rebalanced: false,
+        message: "Cluster is healthy. No nodes exceed memory threshold."
+      };
     }
 
     // Sort overloaded nodes descending by memory usage percentage
@@ -71,11 +80,24 @@ class accessors="true" {
       );
 
       if (rebalanceAttempt.success) {
-        return;
+        return {
+          checked: true,
+          rebalanced: true,
+          node: rebalanceAttempt.node,
+          candidate: rebalanceAttempt.candidate,
+          serviceId: rebalanceAttempt.serviceId,
+          warnings: rebalanceAttempt.warnings,
+          message: rebalanceAttempt.message
+        };
       }
     }
 
     variables.logger.warn("[scheduler] No eligible service could be rebalanced for overloaded nodes.");
+    return {
+      checked: true,
+      rebalanced: false,
+      message: "No eligible service could be rebalanced for overloaded nodes."
+    };
   }
 
   /**

@@ -13,6 +13,7 @@ class {
 
 		get( "/api/rebalance/cooldowns", "Api.cooldowns" );
 		post( "/api/rebalance/grafana", "Api.grafana" );
+		post( "/api/rebalance/check", "Api.check" );
 		post( "/api/rebalance", "Api.rebalance" );
 	}
 

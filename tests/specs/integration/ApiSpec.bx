@@ -120,6 +120,70 @@ class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
 				expect( payload.error ).toBeFalse();
 				expect( payload.data ).toBeArray();
 			} );
+
+			it( "runs a cluster-wide Prometheus check via the general check endpoint without Grafana", function() {
+				var mockProm = createMock( "app.models.PrometheusService" );
+				mockProm.$( method = "isModeEnabled", returns = true );
+				mockProm.$( method = "checkSwarmMetrics", returns = {
+					checked: true,
+					rebalanced: true,
+					node: "swarm1",
+					serviceId: "svc-001",
+					message: "Service rebalanced successfully."
+				} );
+
+				prepareMock( variables.api )
+					.$property( propertyName = "prometheusService", propertyScope = "variables", mock = mockProm );
+
+				prepareMock( getRequestContext() )
+					.$( method = "getHTTPHeader", callback = function( header = "", defaultValue = "" ) {
+						return lcase( arguments.header ) == "authorization" ? "Bearer test-api-token" : arguments.defaultValue;
+					} );
+
+				var payload = variables.api.check(
+					getRequestContext(),
+					getRequestContext().getCollection(),
+					getRequestContext().getPrivateCollection()
+				);
+
+				expect( payload.error ).toBeFalse();
+				expect( payload.data.checked ).toBeTrue();
+				expect( payload.data.rebalanced ).toBeTrue();
+				expect( payload.data.node ).toBe( "swarm1" );
+			} );
+
+			it( "supports asynchronous cluster check via the general check endpoint", function() {
+				var checkCalled = false;
+				var mockProm = createMock( "app.models.PrometheusService" );
+				mockProm.$( method = "isModeEnabled", returns = true );
+				mockProm.$( method = "checkSwarmMetrics", callback = function( ignoreMode = false ) {
+					checkCalled = arguments.ignoreMode;
+					return { checked: true, rebalanced: false, message: "Cluster is healthy." };
+				} );
+
+				prepareMock( variables.api )
+					.$property( propertyName = "prometheusService", propertyScope = "variables", mock = mockProm );
+
+				prepareMock( getRequestContext() )
+					.$( method = "getHTTPHeader", callback = function( header = "", defaultValue = "" ) {
+						return lcase( arguments.header ) == "x-api-key" ? "test-api-token" : arguments.defaultValue;
+					} );
+
+				var rc = getRequestContext().getCollection();
+				rc.async = true;
+
+				var payload = variables.api.check(
+					getRequestContext(),
+					rc,
+					getRequestContext().getPrivateCollection()
+				);
+
+				expect( payload.error ).toBeFalse();
+				expect( payload.data.async ).toBeTrue();
+
+				sleep( 150 );
+				expect( checkCalled ).toBeTrue();
+			} );
 		} );
 	}
 }
