@@ -1,0 +1,71 @@
+{
+  "diagnostics": {
+    "possibleTypo": {
+      "enabled": false
+    },
+    "duplicateMethod": {
+      "enabled": false,
+      "severity": "error"
+    },
+    "duplicateProperty": {
+      "enabled": false,
+      "severity": "error"
+    },
+    "emptyCatchBlock": {
+      "enabled": false,
+      "severity": "warning"
+    },
+    "invalidExtends": {
+      "enabled": false,
+      "severity": "error"
+    },
+    "invalidImplements": {
+      "enabled": false,
+      "severity": "error"
+    },
+    "missingQueryParamCfsqltype": {
+      "enabled": true,
+      "severity": "warning"
+    },
+    "missingReturnStatement": {
+      "enabled": false,
+      "severity": "warning"
+    },
+    "shadowedVariable": {
+      "enabled": false,
+      "severity": "warning"
+    },
+    "unescapedQueryParam": {
+      "enabled": true,
+      "severity": "warning"
+    },
+    "unreachableCode": {
+      "enabled": false,
+      "severity": "warning"
+    },
+    "unscopedVariable": {
+      "enabled": false,
+      "severity": "warning"
+    },
+    "unusedImport": {
+      "enabled": false,
+      "severity": "warning"
+    },
+    "unusedPrivateMethod": {
+      "enabled": false,
+      "severity": "warning"
+    },
+    "unusedVariable": {
+      "enabled": false,
+      "severity": "hint"
+    }
+  },
+  "include": [],
+  "exclude": [],
+  "mappings": {},
+  "formatting": {
+    "experimental": {
+      "enabled": false
+    }
+  }
+}

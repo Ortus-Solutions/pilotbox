@@ -1,0 +1,72 @@
+services:
+  app:
+    image: ortussolutions/commandbox:jdk21
+    container_name: pilotbox_app
+    working_dir: /app
+    ports:
+      - "8080:8080"
+      - "8443:8443"
+    volumes:
+      - ../../:/app
+    env_file:
+      - path: ../../.env
+        required: false
+    environment:
+      APPNAME: ${APPNAME:-PilotBox}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      BOXLANG_DEBUG: ${BOXLANG_DEBUG:-true}
+      REBALANCE_MODE: ${REBALANCE_MODE:-api}
+      # Database connection (points to the mariadb service)
+      DB_HOST: mariadb
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:-coldbox}
+      DB_DRIVER: MySQL
+      DB_USER: ${DB_USER:-root}
+      DB_PASSWORD: ${DB_PASSWORD:-coldbox}
+      DB_CONNECTIONSTRING: jdbc:mysql://mariadb:3306/${DB_DATABASE:-coldbox}?useSSL=false&useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC&useLegacyDatetimeCode=true&allowPublicKeyRetrieval=true
+      # PilotBox service configurations
+      PROMETHEUS_SERVER: ${PROMETHEUS_SERVER:-}
+      DANGER_MEMORY_THRESHOLD: ${DANGER_MEMORY_THRESHOLD:-65}
+      PILOTBOX_EXCLUDE_TO_REBALANCE: ${PILOTBOX_EXCLUDE_TO_REBALANCE:-}
+      PORTAINER_URL: ${PORTAINER_URL:-}
+      PORTAINER_ENDPOINT_ID: ${PORTAINER_ENDPOINT_ID:-5}
+      PORTAINER_TOKEN: ${PORTAINER_TOKEN:-}
+      REBALANCE_API_TOKEN: ${REBALANCE_API_TOKEN:-}
+      GRAFANA_WEBHOOK_TOKEN: ${GRAFANA_WEBHOOK_TOKEN:-}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      COOLDOWN_FILE_PATH: ${COOLDOWN_FILE_PATH:-/app/tmp_cooldowns.json}
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/healthcheck || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  mariadb:
+    image: mariadb:12.2.2
+    container_name: pilotbox_mariadb
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:-coldbox}
+      MARIADB_DATABASE: ${DB_DATABASE:-coldbox}
+      MARIADB_USER: ${DB_USER:-pilotbox}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-coldbox}
+      # Backwards-compatibility aliases
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-coldbox}
+      MYSQL_DATABASE: ${DB_DATABASE:-coldbox}
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+volumes:
+  mariadb_data:
+    driver: local
