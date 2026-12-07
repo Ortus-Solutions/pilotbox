@@ -42,12 +42,11 @@ jobs:
           boxlang check --source tests/specs --quiet
           boxlang check --source packages/pilotbox --quiet
 
-      # Install production dependencies and only the dev packages needed for testing
+      # Install all dependencies (including devDependencies so testbox installs to lib/testbox/)
       - name: Install CFML & BoxLang Dependencies
         run: |
           box install testbox-cli --noSave
-          box install --production
-          box install testbox commandbox-boxlang --noSave
+          box install
 
       - name: Start Application Server
         run: |
