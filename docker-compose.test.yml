@@ -1,0 +1,74 @@
+services:
+  pilotbox:
+    image: ortussolutions/commandbox:jdk21
+    container_name: pilotbox_test_app
+    working_dir: /application
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./:/application
+      - /dev/null:/application/.env:ro
+    environment:
+      APP_DIR: /application
+      APPNAME: PilotBox-Test
+      ENVIRONMENT: development
+      BOXLANG_DEBUG: "true"
+      REBALANCE_MODE: api
+      PROMETHEUS_SERVER: http://prometheus:9090/api/v1/query
+      DANGER_MEMORY_THRESHOLD: 55
+      PILOTBOX_EXCLUDE_TO_REBALANCE: redis
+      PORTAINER_URL: http://mock-swarm:9100
+      PORTAINER_ENDPOINT_ID: 5
+      PORTAINER_TOKEN: local-portainer-token
+      REBALANCE_API_TOKEN: local-api-token
+      GRAFANA_WEBHOOK_TOKEN: local-grafana-token
+      SLACK_WEBHOOK_URL: http://mock-swarm:9100/slack-webhook
+      COOLDOWN_FILE_PATH: /application/tmp_cooldowns.json
+    depends_on:
+      mock-swarm:
+        condition: service_started
+      prometheus:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/healthcheck || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  mock-swarm:
+    image: python:3.12-alpine
+    container_name: pilotbox_mock_swarm
+    command: ["python3", "/srv/server.py"]
+    ports:
+      - "9100:9100"
+    volumes:
+      - ./resources/docker/test-stack/mock-swarm/server.py:/srv/server.py:ro
+    environment:
+      MOCK_PORT: 9100
+      PORTAINER_TOKEN: local-portainer-token
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: pilotbox_test_prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./resources/docker/test-stack/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - mock-swarm
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: pilotbox_test_grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./resources/docker/test-stack/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus
+      - pilotbox
