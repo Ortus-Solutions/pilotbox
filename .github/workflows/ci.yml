@@ -214,8 +214,19 @@ jobs:
           stackName: ${{ env.DOCKER_STACK_NAME }}
           deployTier: ${{ env.DEPLOY_TIER }}
 
+      - name: Check whether a Slack Webhook is Configured
+        id: webhook_configured
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          if [ -n "$SLACK_WEBHOOK_URL" ]; then
+            echo "is_set=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_set=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Inform Slack
-        if: ${{ secrets.SLACK_WEBHOOK_URL != '' && always() }}
+        if: ${{ steps.webhook_configured.outputs.is_set == 'true' && always() }}
         uses: rtCamp/action-slack-notify@v2
         env:
           SLACK_CHANNEL: coding
