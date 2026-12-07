@@ -1,8 +1,8 @@
 services:
   pilotbox:
-    image: ghcr.io/ortus-solutions-private/ops-pilotbox/app:snapshot
+    image: ${PILOTBOX_IMAGE:-ghcr.io/ortus-solutions-private/ops-pilotbox/app:snapshot}
     ports:
-      - "62008:8080"
+      - 62006:8080
     environment:
       APPNAME: ${APPNAME:-PilotBox}
       ENVIRONMENT: ${ENVIRONMENT:-staging}
@@ -27,4 +27,3 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
-
