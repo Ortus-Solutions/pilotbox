@@ -5,34 +5,121 @@ class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
 	}
 
 	function run() {
-		describe(
-			"Grafana webhook",
-			function() {
-				beforeEach(
-					function() {
-						setup();
-						var handlerService = getController().getHandlerService();
-						variables.api = handlerService.getHandler( handlerService.getHandlerBean( "api.grafana" ),
-								getRequestContext() );
-					}
+		describe( "PilotBox API & Grafana Webhook", function() {
+			beforeEach( function() {
+				setup();
+				getController().setSetting( "REBALANCE_API_TOKEN", "test-api-token" );
+				getController().setSetting( "GRAFANA_WEBHOOK_TOKEN", "test-grafana-token" );
+				getController().setSetting( "REBALANCE_MODE", "both" );
+
+				variables.prometheusService = getWireBox().getInstance( "PrometheusService" );
+				variables.originalRebalanceMode = variables.prometheusService.getRebalanceMode();
+				variables.prometheusService.setRebalanceMode( "both" );
+
+				var handlerService = getController().getHandlerService();
+				variables.api = handlerService.getHandler(
+					handlerService.getHandlerBean( "api.grafana" ),
+					getRequestContext()
+				);
+				prepareMock( variables.api )
+					.$property( propertyName = "apiToken", propertyScope = "variables", mock = "test-api-token" )
+					.$property( propertyName = "grafanaWebhookToken", propertyScope = "variables", mock = "test-grafana-token" )
+					.$property( propertyName = "rebalanceMode", propertyScope = "variables", mock = "both" );
+			} );
+
+			afterEach( function() {
+				if ( structKeyExists( variables, "prometheusService" ) && structKeyExists( variables, "originalRebalanceMode" ) ) {
+					variables.prometheusService.setRebalanceMode( variables.originalRebalanceMode );
+				}
+			} );
+
+			it( "selects every distinct firing node in a grouped alert", function() {
+				var queuedNodes = variables.api.getQueuedGrafanaNodes( [
+					{ status: "firing", labels: { instance: "swarm1" } },
+					{ status: "firing", labels: { instance: "swarm2" } },
+					{ status: "resolved", labels: { instance: "swarm3" } },
+					{ status: "firing", labels: { instance: "swarm1" } }
+				] );
+
+				expect( queuedNodes ).toBe( [ "swarm1", "swarm2" ] );
+			} );
+
+			it( "rejects Grafana webhook requests without a valid token", function() {
+				var event = execute( event = "api.grafana", renderResults = true );
+				var payload = event.getHandlerResults();
+
+				expect( payload.error ).toBeTrue();
+				expect( payload.message ).toBe( "Unauthorized" );
+			} );
+
+			it( "returns 400 when Grafana webhook payload is missing alerts array", function() {
+				prepareMock( variables.api )
+					.$property( propertyName = "prometheusService", propertyScope = "variables", mock = variables.prometheusService );
+
+				prepareMock( getRequestContext() )
+					.$( method = "getHTTPHeader", callback = function( header = "", defaultValue = "" ) {
+						return lcase( arguments.header ) == "authorization" ? "Bearer test-grafana-token" : arguments.defaultValue;
+					} );
+
+				var payload = variables.api.grafana(
+					getRequestContext(),
+					getRequestContext().getCollection(),
+					getRequestContext().getPrivateCollection()
 				);
 
-				it(
-					"selects every distinct firing node in a grouped alert",
-					function() {
-						var queuedNodes = variables.api.getQueuedGrafanaNodes(
-								[
-									{ status: "firing", labels: { instance: "swarm1" } },
-									{ status: "firing", labels: { instance: "swarm2" } },
-									{ status: "resolved", labels: { instance: "swarm3" } },
-									{ status: "firing", labels: { instance: "swarm1" } }
-								]
-							);
+				expect( payload.error ).toBeTrue();
+				expect( payload.message ).toBe( "Grafana payload must contain an alerts array." );
+			} );
 
-						expect( queuedNodes ).toBe( [ "swarm1", "swarm2"] );
-					}
+			it( "authorizes Bearer token and asynchronously triggers rebalanceNode for firing alerts", function() {
+				var calledNodes = [];
+				var mockProm = createMock( "app.models.PrometheusService" );
+				mockProm.$( method = "isModeEnabled", returns = true );
+				mockProm.$( method = "rebalanceNode", callback = function( instance, sourceIp = "", forwardedFor = "" ) {
+					calledNodes.append( arguments.instance );
+					return { success: true, node: arguments.instance };
+				} );
+
+				prepareMock( variables.api )
+					.$property( propertyName = "prometheusService", propertyScope = "variables", mock = mockProm );
+
+				prepareMock( getRequestContext() )
+					.$( method = "getHTTPHeader", callback = function( header = "", defaultValue = "" ) {
+						return lcase( arguments.header ) == "authorization" ? "Bearer test-grafana-token" : arguments.defaultValue;
+					} );
+
+				var rc = getRequestContext().getCollection();
+				rc.alerts = [
+					{ status: "firing", labels: { instance: "swarm1" } },
+					{ status: "resolved", labels: { instance: "swarm2" } }
+				];
+
+				var payload = variables.api.grafana(
+					getRequestContext(),
+					rc,
+					getRequestContext().getPrivateCollection()
 				);
-			}
-		);
+
+				expect( payload.error ).toBeFalse();
+				expect( payload.data.queuedNodes ).toBe( [ "swarm1" ] );
+
+				// Give the io-tasks executor a brief moment to complete the async call
+				sleep( 150 );
+				expect( calledNodes ).toBe( [ "swarm1" ] );
+			} );
+
+			it( "returns cooldowns list for authorized API callers", function() {
+				prepareMock( getRequestContext() )
+					.$( method = "getHTTPHeader", callback = function( header = "", defaultValue = "" ) {
+						return lcase( arguments.header ) == "x-api-key" ? "test-api-token" : arguments.defaultValue;
+					} );
+
+				var event = execute( event = "api.cooldowns", renderResults = true );
+				var payload = event.getHandlerResults();
+
+				expect( payload.error ).toBeFalse();
+				expect( payload.data ).toBeArray();
+			} );
+		} );
 	}
 }

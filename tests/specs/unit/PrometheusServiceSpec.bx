@@ -182,6 +182,45 @@ class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
 				expect( result.success ).toBeFalse();
 				expect( result.message ).toBe( "No eligible service could be rebalanced for this node." );
 			});
+
+			it( "stops fallback after a maximum of 5 services to avoid an infinite loop", function() {
+				prepareMock( variables.prometheusService );
+				variables.prometheusService.$(
+					method = "runPromQuery",
+					returns = {
+						status: "success",
+						data: {
+							result: [
+								{ metric: { container_label_com_docker_swarm_service_name: "svc_1" }, value: [ 1000, "6.00" ] },
+								{ metric: { container_label_com_docker_swarm_service_name: "svc_2" }, value: [ 1000, "5.00" ] },
+								{ metric: { container_label_com_docker_swarm_service_name: "svc_3" }, value: [ 1000, "4.00" ] },
+								{ metric: { container_label_com_docker_swarm_service_name: "svc_4" }, value: [ 1000, "3.00" ] },
+								{ metric: { container_label_com_docker_swarm_service_name: "svc_5" }, value: [ 1000, "2.00" ] },
+								{ metric: { container_label_com_docker_swarm_service_name: "svc_6" }, value: [ 1000, "1.00" ] }
+							]
+						}
+					}
+				);
+
+				variables.prometheusService.setExcludedServices( "" );
+
+				var attemptedServices = [];
+				var mockPortainer = createMock( "app.models.PortainerClient" );
+				mockPortainer.$( method = "getServiceId", callback = function( serviceName ) {
+					attemptedServices.append( arguments.serviceName );
+					return "";
+				} );
+				variables.prometheusService.setPortainerClient( mockPortainer );
+
+				var mockCooldown = createMock( "app.models.CooldownStore" );
+				mockCooldown.$( method = "canRebalance", returns = true );
+				variables.prometheusService.setCooldownStore( mockCooldown );
+
+				var result = variables.prometheusService.rebalanceNode( "swarm1" );
+				expect( result.success ).toBeFalse();
+				expect( attemptedServices ).toHaveLength( 5 );
+				expect( attemptedServices ).toBe( [ "svc_1", "svc_2", "svc_3", "svc_4", "svc_5" ] );
+			});
 		});
 	}
 }

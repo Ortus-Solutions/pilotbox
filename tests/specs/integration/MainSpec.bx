@@ -37,9 +37,15 @@ class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
 				setup();
 			} );
 
-			it( "can render the homepage", () => {
-				var event = this.get( "main.index" );
-				expect( event.getValue( name = "welcomemessage", private = true ) ).toBe( "Welcome to ColdBox!" );
+			it( "redirects homepage to cooldowns", () => {
+				var event = execute( event = "main.index" );
+				expect( event.getValue( "relocate_event", "" ) ).toBe( "main.cooldowns" );
+			} );
+
+			it( "can render the cooldowns dashboard", () => {
+				var event = execute( event = "main.cooldowns", renderResults = true );
+				expect( event.getValue( name = "cooldowns", private = true ) ).toBeArray();
+				expect( event.getRenderedContent() ).toInclude( "Rebalance cooldowns" );
 			} );
 
 			it( "can render some restful data", () => {

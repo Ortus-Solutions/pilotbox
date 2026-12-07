@@ -18,6 +18,18 @@ class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
 			it( "has the configured endpoint id", function() {
 				expect( variables.portainerClient.getPortainerEndpointId() ).toBe( 5 );
 			});
+
+			it( "returns an empty string from getServiceId when Portainer is unreachable", function() {
+				variables.portainerClient.setPortainerUrl( "http://127.0.0.1:59999" );
+				expect( variables.portainerClient.getServiceId( "nonexistent" ) ).toBe( "" );
+			});
+
+			it( "returns a controlled failure struct from updateService when Portainer is unreachable", function() {
+				variables.portainerClient.setPortainerUrl( "http://127.0.0.1:59999" );
+				var result = variables.portainerClient.updateService( "svc-123" );
+				expect( result.success ).toBeFalse();
+				expect( result.warnings ).toBeArray();
+			});
 		});
 	}
 }
