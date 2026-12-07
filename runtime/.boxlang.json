@@ -1,0 +1,101 @@
+{
+    "requestTimeoutEnabled": true,
+    "requestTimeout": "0,0,5,0",
+    "whitespaceCompressionEnabled": true,
+    "timezone": "UTC",
+    "debugMode": "${env.BOXLANG_DEBUG:false}",
+    "mappings": {
+        "/app": { "path": "${user-dir}/app", "external": false },
+        "/public": "${user-dir}/public",
+        "/coldbox": { "path": "${user-dir}/lib/coldbox", "external": false },
+        "/coldbox/system/exceptions": { "path": "${user-dir}/lib/coldbox/system/exceptions", "external": true },
+        "/modules": { "path": "${user-dir}/lib/modules", "external": true },
+        "/testbox": "${user-dir}/lib/testbox",
+        "/tests": "${user-dir}/tests"
+    },
+    "modulesDirectory": [
+        "${user-dir}/boxlang_modules",
+        "${boxlang-home}/modules"
+    ],
+    "customComponentsDirectory": [
+        "${boxlang-home}/global/components"
+    ],
+    "classPaths": [
+        "${boxlang-home}/global/classes"
+    ],
+    "javaLibraryPaths": [
+        "${boxlang-home}/lib",
+        "${user-dir}/lib/java"
+    ],
+    "logging": {
+        "logsDirectory": "${user-dir}/runtime/logs",
+        "maxLogDays": 90,
+        "maxFileSize": "100MB",
+        "totalCapSize": "5GB",
+        "rootLevel": "INFO",
+        "defaultEncoder": "text",
+        "statusPrinterOnLoad": false
+    },
+    "modules": {
+        "bxLens": {
+            "settings": {
+                "bar": { "enabled": true, "access": "local", "allowAllIPs": false, "actions": true },
+                "console": {
+                    "enabled": true,
+                    "password": "${env.BXLENS_PASSWORD}",
+                    "allowHeapDump": true,
+                    "requireHttps": false,
+                    "access": "local",
+                    "actions": true
+                },
+                "collect": { "level": "full" },
+                "store": {
+                    "enabled": true,
+                    "dir": "${env.BXLENS_STORE_DIR:.engine/bxlens}",
+                    "retentionDays": 15
+                },
+                "access": {
+                    "allowedHosts": [],
+                    "requireHeader": "",
+                    "trustProxyHeader": true,
+                    "proxyHeader": "X-Forwarded-For",
+                    "proxyPeers": "private"
+                },
+                "collectors": {
+                    "templates": { "enabled": true, "max": 300 },
+                    "functions": { "enabled": false, "max": 1000, "minMs": 0 },
+                    "queries": { "enabled": true, "max": 200, "includeParams": false, "captureCaller": true },
+                    "http": {
+                        "enabled": true,
+                        "max": 100,
+                        "propagateId": false,
+                        "slowMs": 2000,
+                        "errorPct": 5,
+                        "minCalls": 20,
+                        "repeat": 20,
+                        "largeMB": 5
+                    },
+                    "exceptions": { "enabled": true, "max": 50 },
+                    "messages": { "enabled": true, "max": 200 },
+                    "timers": { "enabled": true, "max": 200 },
+                    "transactions": { "enabled": true, "max": 50 },
+                    "jvm": { "enabled": true },
+                    "coldbox": { "enabled": true, "maxEvents": 50, "maxViews": 50 },
+                    "executors": { "enabled": true },
+                    "tasks": { "enabled": true },
+                    "applications": { "enabled": true },
+                    "caches": { "enabled": true },
+                    "logfiles": { "enabled": true },
+                    "environment": { "enabled": true },
+                    "modules": { "enabled": true },
+                    "configuration": { "enabled": true },
+                    "inflight": { "enabled": true },
+                    "errors": { "enabled": true },
+                    "system": { "enabled": true },
+                    "webserver": { "enabled": true },
+                    "threads": { "enabled": true }
+                }
+            }
+        }
+    }
+}

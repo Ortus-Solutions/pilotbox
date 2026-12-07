@@ -33,60 +33,11 @@ jobs:
   # Tests gate the build unless a manual run explicitly skips them.
   #############################################
   tests:
-    name: Syntax Check & TestBox Suite
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_tests == 'run' }}
-    runs-on: ubuntu-latest
+    uses: ./.github/workflows/tests.yml
     permissions:
       contents: read
       checks: write
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: "temurin"
-          java-version: "21"
-
-      - name: Setup BoxLang CLI & MiniServer
-        uses: ortus-boxlang/setup-boxlang@main
-        with:
-          modules: bx-cli,bx-esapi
-
-      - name: Install Dependencies
-        run: box install
-
-      - name: Syntax Check
-        run: |
-          boxlang check --source app --quiet
-          boxlang check --source tests/specs --quiet
-          boxlang check --source packages/pilotbox --quiet
-
-      - name: Run TestBox Suite via MiniServer
-        run: |
-          boxlang-miniserver \
-            --port 8899 \
-            --webroot ./public \
-            --configPath ./runtime/boxlang.json \
-            --rewrites index.bxm &
-          SERVER_PID=$!
-          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
-
-          for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8899/healthcheck >/dev/null 2>&1; then
-              break
-            fi
-            sleep 1
-          done
-
-          curl -fsS "http://127.0.0.1:8899/tests/runner.bxm?reporter=text"
-          RESULTS=$(curl -fsS "http://127.0.0.1:8899/tests/runner.bxm?reporter=json")
-          FAILED=$(echo "$RESULTS" | jq '.totalFail + .totalError')
-          echo "Total failed + errored specs: $FAILED"
-          test "$FAILED" -eq 0
 
   #############################################
   # Build App and Docker Image

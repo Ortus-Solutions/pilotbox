@@ -1,4 +1,4 @@
-ARG BASE_IMAGE=ghcr.io/ortus-solutions-private/ortuscloud-engine-docker:v7.20.0-boxlang
+ARG BASE_IMAGE=ghcr.io/ortus-solutions-private/ortuscloud-engine-docker:v8.5.0-boxlang
 FROM ${BASE_IMAGE}
 
 ENV APP_DIR=/application \

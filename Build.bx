@@ -31,6 +31,7 @@ class {
 			"box.json",
 			"server.json",
 			"app",
+			"boxlang_modules",
 			"lib",
 			"public",
 			"runtime"

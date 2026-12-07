@@ -27,7 +27,5 @@
     },
     "openbrowser":"false",
     "trayEnable":"false",
-    "scripts":{
-        "onServerInitialInstall":"install bx-esapi"
-    }
+    "scripts":{}
 }

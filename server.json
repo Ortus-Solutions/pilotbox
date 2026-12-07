@@ -1,8 +1,9 @@
 {
     "name":"pilotbox",
     "app":{
+        "serverHomeDirectory":".engine/boxlang",
         "cfengine":"boxlang@1",
-        "engineConfigFile":"./runtime/boxlang.json"
+        "engineConfigFile":"runtime/.boxlang.json"
     },
     "jvm":{
         "heapSize":"512"
@@ -27,7 +28,5 @@
     },
     "openbrowser":"false",
     "trayEnable":"false",
-    "scripts":{
-        "onServerInitialInstall":"install bx-esapi"
-    }
+    "scripts":{}
 }

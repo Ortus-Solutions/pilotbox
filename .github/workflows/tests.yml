@@ -1,0 +1,116 @@
+name: PilotBox Test Suites
+
+# Reusable workflow called by ci.yml
+on:
+  workflow_call:
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      checks: write
+    env:
+      ENVIRONMENT: testing
+      APPNAME: pilotbox-testing
+      TZ: UTC
+      REBALANCE_MODE: both
+      REBALANCE_API_TOKEN: ci-api-token
+      GRAFANA_WEBHOOK_TOKEN: ci-grafana-token
+      COOLDOWN_FILE_PATH: /tmp/pilotbox_ci_cooldowns.json
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      # bx-cli is the BoxLang CommandBox (`box`)
+      - name: Setup BoxLang CLI
+        uses: ortus-boxlang/setup-boxlang@main
+        with:
+          modules: bx-cli,bx-esapi
+
+      - name: Syntax Check
+        run: |
+          boxlang check --source app --quiet
+          boxlang check --source tests/specs --quiet
+          boxlang check --source packages/pilotbox --quiet
+
+      # Install production dependencies and only the dev packages needed for testing
+      - name: Install CFML & BoxLang Dependencies
+        run: |
+          box install testbox-cli --noSave
+          box install --production
+          box install testbox commandbox-boxlang --noSave
+
+      - name: Start Application Server
+        run: |
+          box server start verbose=true debug=true saveSettings=false SSLEnabled=false
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8080/healthcheck >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "PilotBox server did not become ready on 127.0.0.1:8080" >&2
+          exit 1
+
+      - name: Run Tests
+        run: |
+          mkdir -p tests/results
+          box testbox run outputFile=tests/results/test-results outputFormats=json,antjunit --verbose
+
+      - name: List Test Result Files
+        if: always()
+        run: ls -lR tests/results 2>/dev/null || echo "No test result files were written"
+
+      - name: Publish Test Report
+        if: always()
+        uses: dorny/test-reporter@v2
+        with:
+          name: Test Report
+          path: "tests/results/**/*.xml"
+          reporter: java-junit
+          list-suites: all
+          list-tests: failed
+          fail-on-error: false
+          fail-on-empty: false
+
+      - name: Print Failed Specs
+        if: always()
+        run: |
+          python3 - <<'EOF'
+          import glob
+          import xml.etree.ElementTree as ET
+
+          failed = []
+          total = 0
+          for path in glob.glob("tests/results/**/*.xml", recursive=True):
+              for case in ET.parse(path).getroot().iter("testcase"):
+                  total += 1
+                  problem = case.find("failure")
+                  if problem is None:
+                      problem = case.find("error")
+                  if problem is not None:
+                      failed.append((case.get("classname"), case.get("name"), problem.get("message") or (problem.text or "").strip()[:500]))
+
+          print(f"{total} specs, {len(failed)} failed")
+          for suite, name, message in failed:
+              print(f"::error title={suite} > {name}::{message}")
+          EOF
+
+      - name: Upload Test Results to Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            tests/results/**/*.xml
+            tests/results/**/*.json
+          if-no-files-found: warn

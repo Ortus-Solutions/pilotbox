@@ -11,14 +11,16 @@
     "shortDescription":"The default starter template for a ColdBox application using BoxLang",
     "ignore":[],
     "dependencies":{
-        "coldbox":"^8.0.0"
+        "coldbox":"^8.0.0",
+        "bx-esapi":"^1.11.0"
     },
     "devDependencies":{
-        "testbox":"*",
+        "testbox":"7",
         "route-visualizer":"*",
         "commandbox-boxlang":"*",
         "bx-sites":"1.0.0-snapshot",
-        "bx-docbox":"*"
+        "bx-docbox":"*",
+        "bx-lens":"^1.0.0-snapshot"
     },
     "installPathConventions":{
         "modules":"lib/modules"
@@ -26,11 +28,14 @@
     "installPaths":{
         "coldbox":"lib/coldbox/",
         "testbox":"lib/testbox/",
-        "route-visualizer":"lib/modules/route-visualizer/"
+        "route-visualizer":"lib/modules/route-visualizer/",
+        "bx-esapi":"boxlang_modules/bx-esapi/",
+        "bx-lens":"boxlang_modules/bx-lens/"
     },
     "scripts":{
-        "format":"!boxlang format --source app/,tests/specs/,*.bx",
-        "format:check":"!boxlang format --check --source app/,tests/specs/,*.bx",
+        "check":"!bx check --source app --source tests/specs --source packages/pilotbox",
+        "format":"!boxlang format --source ./ --excludes .boxlang,.engine,lib,boxlang_modules,tests/results",
+        "format:check":"!boxlang format --check --source ./ --excludes .boxlang,.engine,lib,boxlang_modules,tests/results",
         "docs:build":"!bxSites coldbox --appRoot=app && !bxSites docbox --mappings:models=app/models --projectTitle=\"PilotBox API\" --pagePathPrefix=api/docbox --tags=api,docbox && !bxSites build",
         "docs:serve":"!bxSites serve",
         "docs:doctor":"!bxSites doctor",
@@ -41,7 +46,11 @@
         "docker:stack":"!docker compose -f docker/docker-compose.yaml ${1}"
     },
     "testbox":{
-        "runner":"/tests/runner.bxm"
+        "runner":[
+            {
+                "default":"http://127.0.0.1:8080/tests/runner.bxm"
+            }
+        ]
     },
     "description":"A ColdBox Application created with the ColdBox CLI"
 }
