@@ -2,7 +2,7 @@ services:
   pilotbox:
     image: ghcr.io/ortus-solutions-private/ops-pilotbox/app:snapshot
     ports:
-      - "62002:8080"
+      - "62008:8080"
     environment:
       APPNAME: ${APPNAME:-PilotBox}
       ENVIRONMENT: ${ENVIRONMENT:-staging}
