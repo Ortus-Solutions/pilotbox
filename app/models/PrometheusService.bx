@@ -28,6 +28,10 @@ class accessors="true" {
   /** Cooldown persistence collaborator. */
   property name="cooldownStore" inject="CooldownStore";
 
+  static {
+    MAX_FALLBACK_SERVICES = 5;
+  }
+
   /**
    * Checks all nodes above the configured memory threshold and updates at most
    * one highest-memory eligible service.
@@ -59,41 +63,15 @@ class accessors="true" {
     for (var nodeIndex = 1; nodeIndex <= arrayLen(highMemoryNodes); nodeIndex++) {
       var currentNode = highMemoryNodes[nodeIndex];
       var candidates = getNodeServices(currentNode);
+      var rebalanceAttempt = tryRebalanceCandidates(
+        node = currentNode.node,
+        candidates = candidates,
+        excludedServices = excludedServices,
+        logPrefix = "[scheduler]"
+      );
 
-      for (var serviceIndex = 1; serviceIndex <= arrayLen(candidates); serviceIndex++) {
-        var candidate = candidates[serviceIndex];
-
-        if (!variables.cooldownStore.canRebalance(candidate.name, excludedServices)) {
-          variables.logger.info(
-            "[scheduler] Skipping service " & candidate.name &
-            " (" & (round(val(candidate.memory[2]) * 100) / 100) & " GB): in exclusion list or active cooldown." &
-            " Proceeding to next candidate."
-          );
-          continue;
-        }
-
-        variables.logger.info(
-          "[scheduler] Attempting rebalance for candidate" &
-          " node=" & currentNode.node &
-          " service=" & candidate.name &
-          " memoryGb=" & (round(val(candidate.memory[2]) * 100) / 100)
-        );
-
-        var result = processCandidate(candidate);
-        if (result.success) {
-          variables.logger.info(
-            "[scheduler] Rebalance completed" &
-            " node=" & currentNode.node &
-            " service=" & candidate.name &
-            " serviceId=" & result.serviceId
-          );
-          return;
-        }
-
-        variables.logger.warn(
-          "[scheduler] Rebalance failed for " & candidate.name &
-          ": " & result.message & ". Proceeding to next candidate."
-        );
+      if (rebalanceAttempt.success) {
+        return;
       }
     }
 
@@ -133,52 +111,26 @@ class accessors="true" {
       };
     }
 
-    for (var serviceIndex = 1; serviceIndex <= arrayLen(candidates); serviceIndex++) {
-      var candidate = candidates[serviceIndex];
+    var rebalanceAttempt = tryRebalanceCandidates(
+      node = arguments.instance,
+      candidates = candidates,
+      excludedServices = excludedServices,
+      logPrefix = "[api]"
+    );
 
-      if (!variables.cooldownStore.canRebalance(candidate.name, excludedServices)) {
-        variables.logger.info(
-          "[api] Skipping service " & candidate.name &
-          " (" & (round(val(candidate.memory[2]) * 100) / 100) & " GB): in exclusion list or active cooldown." &
-          " Proceeding to next candidate."
-        );
-        continue;
-      }
-
+    if (rebalanceAttempt.success) {
       variables.logger.info(
-        "[api] Attempting rebalance for candidate" &
+        "[api] Rebalance completed" &
         " node=" & arguments.instance &
-        " service=" & candidate.name &
-        " memoryGb=" & (round(val(candidate.memory[2]) * 100) / 100)
+        " service=" & rebalanceAttempt.candidate.name &
+        " serviceId=" & rebalanceAttempt.serviceId &
+        " memoryGb=" & (round(val(rebalanceAttempt.candidate.memory[2]) * 100) / 100) &
+        " success=" & rebalanceAttempt.success &
+        " message=" & rebalanceAttempt.message &
+        " warnings=" & (arrayLen(rebalanceAttempt.warnings) ? arrayToList(rebalanceAttempt.warnings, " | ") : "none") &
+        " durationMs=" & (getTickCount() - startedAt)
       );
-
-      var result = processCandidate(candidate);
-      if (result.success) {
-        variables.logger.info(
-          "[api] Rebalance completed" &
-          " node=" & arguments.instance &
-          " service=" & candidate.name &
-          " serviceId=" & result.serviceId &
-          " memoryGb=" & (round(val(candidate.memory[2]) * 100) / 100) &
-          " success=" & result.success &
-          " message=" & result.message &
-          " warnings=" & (arrayLen(result.warnings) ? arrayToList(result.warnings, " | ") : "none") &
-          " durationMs=" & (getTickCount() - startedAt)
-        );
-        return {
-          success: true,
-          node: arguments.instance,
-          candidate: candidate,
-          serviceId: result.serviceId,
-          warnings: result.warnings,
-          message: result.message
-        };
-      }
-
-      variables.logger.warn(
-        "[api] Rebalance failed for " & candidate.name &
-        ": " & result.message & ". Proceeding to next most resource usage service."
-      );
+      return rebalanceAttempt;
     }
 
     variables.logger.warn(
@@ -190,6 +142,74 @@ class accessors="true" {
     return {
       success: false,
       node: arguments.instance,
+      message: "No eligible service could be rebalanced for this node."
+    };
+  }
+
+  /**
+   * Attempts to rebalance up to MAX_FALLBACK_SERVICES eligible candidates for a node.
+   *
+   * @node Target Swarm node identifier.
+   * @candidates Candidate services sorted descending by memory usage.
+   * @excludedServices Service names excluded from rebalancing.
+   * @logPrefix Log prefix identifying the trigger source.
+   * @return struct containing success and rebalance details.
+   */
+  private struct function tryRebalanceCandidates(
+    required string node,
+    required array candidates,
+    required array excludedServices,
+    required string logPrefix
+  ) {
+    var maxCandidates = min(arrayLen(arguments.candidates), static.MAX_FALLBACK_SERVICES);
+
+    for (var serviceIndex = 1; serviceIndex <= maxCandidates; serviceIndex++) {
+      var candidate = arguments.candidates[serviceIndex];
+
+      if (!variables.cooldownStore.canRebalance(candidate.name, arguments.excludedServices)) {
+        variables.logger.info(
+          arguments.logPrefix & " Skipping service " & candidate.name &
+          " (" & (round(val(candidate.memory[2]) * 100) / 100) & " GB): in exclusion list or active cooldown." &
+          " Proceeding to next candidate."
+        );
+        continue;
+      }
+
+      variables.logger.info(
+        arguments.logPrefix & " Attempting rebalance for candidate" &
+        " node=" & arguments.node &
+        " service=" & candidate.name &
+        " memoryGb=" & (round(val(candidate.memory[2]) * 100) / 100)
+      );
+
+      var result = processCandidate(candidate);
+      if (result.success) {
+        variables.logger.info(
+          arguments.logPrefix & " Rebalance completed" &
+          " node=" & arguments.node &
+          " service=" & candidate.name &
+          " serviceId=" & result.serviceId
+        );
+        return {
+          success: true,
+          node: arguments.node,
+          candidate: candidate,
+          serviceId: result.serviceId,
+          warnings: isArray(result.warnings) ? result.warnings : [],
+          message: result.message
+        };
+      }
+
+      variables.logger.warn(
+        arguments.logPrefix & " Rebalance failed for " & candidate.name &
+        ": " & result.message & ". Proceeding to next most resource usage service."
+      );
+    }
+
+    return {
+      success: false,
+      node: arguments.node,
+      warnings: [],
       message: "No eligible service could be rebalanced for this node."
     };
   }

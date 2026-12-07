@@ -81,8 +81,10 @@ class accessors="true" {
 	 * @return void
 	 */
 	function recordRebalance( required string serviceName ) {
-		var cooldownData = getCooldowns();
-		cooldownData[arguments.serviceName] = dateTimeFormat(now(), "yyyy-MM-dd'T'HH:mm:ss");
-		fileWrite(variables.cooldownFilePath, jsonSerialize(cooldownData));
+		bx:lock name="pilotbox_cooldown_store" type="exclusive" timeout="5" {
+			var cooldownData = getCooldowns();
+			cooldownData[ arguments.serviceName ] = dateTimeFormat( now(), "yyyy-MM-dd'T'HH:mm:ss" );
+			fileWrite( variables.cooldownFilePath, jsonSerialize( cooldownData ) );
+		}
 	}
 }

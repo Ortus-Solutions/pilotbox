@@ -2,6 +2,7 @@ class extends="coldbox.system.EventHandler" {
 
   property name="prometheusService" inject="PrometheusService";
   property name="cooldownStore" inject="CooldownStore";
+  property name="logger" inject="logbox:logger:{this}";
   property name="apiToken" inject="coldbox:setting:REBALANCE_API_TOKEN";
   property name="grafanaWebhookToken" inject="coldbox:setting:GRAFANA_WEBHOOK_TOKEN";
   property name="rebalanceMode" inject="coldbox:setting:REBALANCE_MODE";
@@ -91,7 +92,7 @@ class extends="coldbox.system.EventHandler" {
       return { error: true, message: "API-triggered rebalancing is disabled.", mode: variables.rebalanceMode };
     }
 
-    if (!isArray(rc.alerts)) {
+    if (!rc.keyExists("alerts") || !isArray(rc.alerts)) {
       event.setHTTPHeader(statusCode = 400);
       return { error: true, message: "Grafana payload must contain an alerts array." };
     }
@@ -151,13 +152,25 @@ class extends="coldbox.system.EventHandler" {
     required string sourceIp,
     required string forwardedFor
   ) {
+    var targetInstance = arguments.instance;
+    var clientIp = arguments.sourceIp;
+    var clientForwardedFor = arguments.forwardedFor;
     var rebalanceService = variables.prometheusService;
+    var appLogger = variables.logger;
+
     executorGet("io-tasks").submit(() => {
-      rebalanceService.rebalanceNode(
-        arguments.instance,
-        arguments.sourceIp,
-        arguments.forwardedFor
-      );
+      try {
+        rebalanceService.rebalanceNode(
+          targetInstance,
+          clientIp,
+          clientForwardedFor
+        );
+      } catch (any exception) {
+        appLogger.error(
+          "[api] Asynchronous Grafana rebalance failed for node=" & targetInstance & ": " & exception.message,
+          exception
+        );
+      }
     });
   }
 
@@ -189,13 +202,13 @@ class extends="coldbox.system.EventHandler" {
     }
 
     var authorization = trim(event.getHTTPHeader(header = "Authorization", defaultValue = ""));
-    var bearerToken = reReplaceNoCase(authorization, "^Bearer\\s+", "");
+    var bearerToken = reReplaceNoCase(authorization, "^Bearer\s+", "");
     var grafanaToken = trim(event.getHTTPHeader(header = "X-Grafana-Token", defaultValue = ""));
     var webhookToken = trim(event.getHTTPHeader(header = "X-Webhook-Token", defaultValue = ""));
     var apiToken = trim(event.getHTTPHeader(header = "X-API-Key", defaultValue = ""));
 
     if (!len(authorization) && cgi.keyExists("http_authorization")) {
-      bearerToken = reReplaceNoCase(trim(cgi.http_authorization), "^Bearer\\s+", "");
+      bearerToken = reReplaceNoCase(trim(cgi.http_authorization), "^Bearer\s+", "");
     }
     if (!len(grafanaToken) && cgi.keyExists("http_x_grafana_token")) {
       grafanaToken = trim(cgi.http_x_grafana_token);

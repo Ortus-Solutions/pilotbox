@@ -21,20 +21,31 @@ class accessors="true" {
 	 * @return string service ID, or an empty value when not found.
 	 */
 	function getServiceId( required string serviceName ) {
-		var portainerResponse = http(variables.portainerUrl & "/api/endpoints/" & variables.portainerEndpointId & "/docker/services")
-			.get()
-			.header("X-API-Key", variables.portainerApiKey)
-			.urlParam("filters", jsonSerialize({ name: [ arguments.serviceName ] }))
-			.asJSON()
-			.send();
+		try {
+			var portainerResponse = http( variables.portainerUrl & "/api/endpoints/" & variables.portainerEndpointId & "/docker/services" )
+				.get()
+				.header( "X-API-Key", variables.portainerApiKey )
+				.urlParam( "filters", jsonSerialize( { name : [ arguments.serviceName ] } ) )
+				.asJSON()
+				.send();
 
-		if (arrayLen(portainerResponse)) {
-			var serviceId = portainerResponse[1].ID;
-			variables.logger.info("Retrieved service ID for " & arguments.serviceName & ": " & serviceId);
-			return serviceId;
+			if (
+				isArray( portainerResponse ) &&
+				arrayLen( portainerResponse ) &&
+				isStruct( portainerResponse[ 1 ] ) &&
+				portainerResponse[ 1 ].keyExists( "ID" )
+			) {
+				var serviceId = portainerResponse[ 1 ].ID;
+				variables.logger.info( "Retrieved service ID for " & arguments.serviceName & ": " & serviceId );
+				return serviceId;
+			}
+
+			variables.logger.error( "Failed to retrieve service ID for " & arguments.serviceName & "." );
+		} catch ( any exception ) {
+			variables.logger.error( "Error retrieving service ID for " & arguments.serviceName & ": " & exception.message );
 		}
-		variables.logger.error("Failed to retrieve service ID for " & arguments.serviceName & ".");
-		return;
+
+		return "";
 	}
 
 	/**
@@ -44,25 +55,34 @@ class accessors="true" {
 	 * @return struct with success, warnings, and the raw Portainer response.
 	 */
 	function updateService( required string serviceId ) {
-		var updateResponse = http(variables.portainerUrl & "/api/endpoints/" & variables.portainerEndpointId & "/forceupdateservice")
-			.put()
-			.header("X-API-Key", variables.portainerApiKey)
-			.jsonBody(jsonSerialize({
-				pullImage: false,
-				serviceID: arguments.serviceId
-			}))
-			.asJSON()
-			.send();
+		try {
+			var updateResponse = http( variables.portainerUrl & "/api/endpoints/" & variables.portainerEndpointId & "/forceupdateservice" )
+				.put()
+				.header( "X-API-Key", variables.portainerApiKey )
+				.jsonBody( jsonSerialize( {
+					pullImage : false,
+					serviceID : arguments.serviceId
+				} ) )
+				.asJSON()
+				.send();
 
-		var warnings = [];
-		if (isStruct(updateResponse) && updateResponse.keyExists("Warnings")) {
-			warnings = updateResponse.Warnings;
+			var hasWarningsKey = isStruct( updateResponse ) && updateResponse.keyExists( "Warnings" );
+			var warnings = ( hasWarningsKey && isArray( updateResponse.Warnings ) )
+				? updateResponse.Warnings
+				: [];
+
+			return {
+				success  : hasWarningsKey,
+				warnings : warnings,
+				response : isStruct( updateResponse ) ? updateResponse : {}
+			};
+		} catch ( any exception ) {
+			variables.logger.error( "Portainer update failed for service " & arguments.serviceId & ": " & exception.message );
+			return {
+				success  : false,
+				warnings : [],
+				response : {}
+			};
 		}
-
-		return {
-			success: isStruct(updateResponse) && updateResponse.keyExists("Warnings"),
-			warnings: warnings,
-			response: updateResponse
-		};
 	}
 }
