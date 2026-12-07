@@ -1,0 +1,61 @@
+/**
+ * PilotBox module UI handler for viewing rebalance cooldowns and configuration.
+ */
+class extends="coldbox.system.EventHandler" {
+
+	property name="cooldownStore" inject="CooldownStore@pilotbox";
+	property name="moduleSettings" inject="coldbox:moduleSettings:pilotbox";
+
+	function index( event, rc, prc ) {
+		relocate( "pilotbox:main.cooldowns" );
+	}
+
+	function cooldowns( event, rc, prc ) {
+		prc.cooldowns = [];
+		prc.cooldownFile = variables.cooldownStore.getCooldownFilePath();
+		prc.configuration = {
+			prometheusServer      : variables.moduleSettings.prometheusServer ?: "Not configured",
+			portainerUrl          : variables.moduleSettings.portainerUrl ?: "Not configured",
+			dangerMemoryThreshold : variables.moduleSettings.dangerMemoryThreshold ?: "Not configured",
+			excludedServices      : len( trim( variables.moduleSettings.excludedServices ?: "" ) )
+				? variables.moduleSettings.excludedServices
+				: "None",
+			portainerToken        : len( trim( variables.moduleSettings.portainerToken ?: "" ) )
+				? "Configured"
+				: "Not configured"
+		};
+
+		var cooldownData = variables.cooldownStore.getCooldowns();
+		var cooldownMinutes = variables.cooldownStore.getCooldownMinutes();
+		var currentTime = now();
+
+		for ( var serviceName in cooldownData ) {
+			try {
+				var lastRebalance = parseDateTime( cooldownData[ serviceName ] );
+				var expiresAt = dateAdd( "n", cooldownMinutes, lastRebalance );
+				var remainingMinutes = max( 0, dateDiff( "n", currentTime, expiresAt ) );
+
+				prc.cooldowns.append( {
+					service          : serviceName,
+					lastRebalance    : lastRebalance,
+					expiresAt        : expiresAt,
+					remainingMinutes : remainingMinutes,
+					active           : expiresAt > currentTime,
+					invalid          : false
+				} );
+			} catch ( any exception ) {
+				prc.cooldowns.append( {
+					service          : serviceName,
+					lastRebalance    : cooldownData[ serviceName ],
+					expiresAt        : "",
+					remainingMinutes : 0,
+					active           : false,
+					invalid          : true
+				} );
+			}
+		}
+
+		event.setView( "main/cooldowns" );
+	}
+
+}

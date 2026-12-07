@@ -1,0 +1,26 @@
+{
+    "name":"PilotBox",
+    "version":"1.0.0",
+    "author":"Oscar Tisnado / Ortus Solutions",
+    "location":"forgeboxStorage",
+    "slug":"pilotbox",
+    "createPackageDirectory":true,
+    "type":"modules",
+    "language":"boxlang",
+    "keywords":[
+        "coldbox",
+        "boxlang",
+        "docker-swarm",
+        "prometheus",
+        "grafana",
+        "portainer",
+        "devops"
+    ],
+    "shortDescription":"Automated Docker Swarm service rebalancing module for ColdBox using Prometheus, Grafana webhooks, and Portainer.",
+    "ignore":[
+        "**/.*",
+        "tests"
+    ],
+    "dependencies":{},
+    "description":"ColdBox module that monitors Docker Swarm node memory via Prometheus and Grafana webhooks, and rebalances eligible services through Portainer with cooldown tracking, 5-service fallback, and Slack notifications."
+}

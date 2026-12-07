@@ -1,0 +1,64 @@
+/**
+ * Persists service rebalance timestamps in a JSON cooldown file.
+ */
+class accessors="true" {
+
+	property name="moduleSettings" inject="coldbox:moduleSettings:pilotbox";
+	property name="logger" inject="logbox:logger:{this}";
+
+	function getCooldownFilePath() {
+		return variables.moduleSettings.cooldownFilePath;
+	}
+
+	function getCooldownMinutes() {
+		return val( variables.moduleSettings.cooldownMinutes ?: 60 );
+	}
+
+	function getCooldowns() {
+		var filePath = getCooldownFilePath();
+		if ( fileExists( filePath ) ) {
+			try {
+				return jsonDeserialize( fileRead( filePath ) );
+			} catch ( any exception ) {
+				variables.logger.error( "Failed to read or parse cooldown file: " & exception.message );
+				return {};
+			}
+		}
+		return {};
+	}
+
+	function canRebalance( required string serviceName, required array excludedServices ) {
+		for ( var excludedIndex = 1; excludedIndex <= arrayLen( arguments.excludedServices ); excludedIndex++ ) {
+			if ( trim( arguments.excludedServices[ excludedIndex ] ) == arguments.serviceName ) {
+				variables.logger.info( "Skipping '#arguments.serviceName#': found in excluded services." );
+				return false;
+			}
+		}
+
+		var cooldownData = getCooldowns();
+		if ( cooldownData.keyExists( arguments.serviceName ) ) {
+			try {
+				var lastRebalance = parseDateTime( cooldownData[ arguments.serviceName ] );
+				if ( dateDiff( "n", lastRebalance, now() ) < getCooldownMinutes() ) {
+					variables.logger.info( "Skipping '#arguments.serviceName#': cooldown active." );
+					return false;
+				}
+			} catch ( any exception ) {
+				variables.logger.warn( "Ignoring invalid cooldown timestamp for '#arguments.serviceName#'." );
+				structDelete( cooldownData, arguments.serviceName );
+				fileWrite( getCooldownFilePath(), jsonSerialize( cooldownData ) );
+			}
+		}
+
+		return true;
+	}
+
+	function recordRebalance( required string serviceName ) {
+		bx:lock name="pilotbox_module_cooldown_store" type="exclusive" timeout="5" {
+			var cooldownData = getCooldowns();
+			cooldownData[ arguments.serviceName ] = dateTimeFormat( now(), "yyyy-MM-dd'T'HH:mm:ss" );
+			fileWrite( getCooldownFilePath(), jsonSerialize( cooldownData ) );
+		}
+	}
+
+}

@@ -1,0 +1,19 @@
+/**
+ * PilotBox module routes (mounted under /pilotbox by default).
+ */
+class {
+
+	function configure() {
+		route( "/healthcheck", function( event, rc, prc ) {
+			return { status : "ok", module : "pilotbox" };
+		} );
+
+		get( "/", "Main.cooldowns" );
+		get( "/cooldowns", "Main.cooldowns" );
+
+		get( "/api/rebalance/cooldowns", "Api.cooldowns" );
+		post( "/api/rebalance/grafana", "Api.grafana" );
+		post( "/api/rebalance", "Api.rebalance" );
+	}
+
+}
