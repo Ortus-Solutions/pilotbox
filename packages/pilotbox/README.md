@@ -5,7 +5,7 @@ Automated Docker Swarm service rebalancing for ColdBox / BoxLang applications vi
 ## Installation
 
 ```bash
-box install pilotbox
+box install cbpilotbox
 ```
 
 ## Configuration

@@ -16,10 +16,10 @@ This guide covers everything needed to validate, test locally with Docker Compos
    ```
 3. **Run the TestBox suite** (via MiniServer or CommandBox):
    ```bash
-   boxlang-miniserver --port 8899 --webroot ./public --configPath ./runtime/boxlang.json --rewrites index.bxm &
+   boxlang-miniserver --port 8899 --webroot ./public --configPath ./runtime/.boxlang.json --rewrites index.bxm &
    curl -sS "http://127.0.0.1:8899/tests/runner.bxm?reporter=text"
    ```
-   Verify `35` specs pass with `0` failures and `0` errors.
+   Verify all specs pass with `0` failures and `0` errors.
 
 ## 2. Local End-to-End Docker Compose Testing
 
@@ -59,7 +59,7 @@ docker compose -f docker-compose.test.yml up -d
    docker compose -f docker-compose.test.yml down
    ```
 
-## 3. Publishing the CommandBox Module (`box install pilotbox`)
+## 3. Publishing the ColdBox Module (`box install cbpilotbox`)
 
 The publishable ColdBox module lives in `packages/pilotbox/`:
 
@@ -73,5 +73,5 @@ The publishable ColdBox module lives in `packages/pilotbox/`:
    ```
 4. Test installing into a fresh ColdBox app:
    ```bash
-   box install pilotbox
+   box install cbpilotbox
    ```
