@@ -8,16 +8,14 @@ class {
       return "Ok!";
     } );
 
-    route( "/api/echo", function( event, rc, prc ){
-      return { "error" : false, "data" : "Welcome to my awesome API!" };
-    } );
+    get( "/", "Main.index" );
+    get( "/cooldowns", "Main.cooldowns" );
+    get( "/main/cooldowns", "Main.cooldowns" );
 
     get( "/api/rebalance/cooldowns", "api.cooldowns" );
     post( "/api/rebalance/grafana", "api.grafana" );
     post( "/api/rebalance/check", "api.check" );
     post( "/api/rebalance", "api.rebalance" );
-
-    route( ":handler/:action?" ).end();
   }
 
 }

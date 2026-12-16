@@ -25,6 +25,10 @@ PilotBox reads configuration from environment variables (or `.env` in local Comm
 | `GRAFANA_WEBHOOK_TOKEN` | Token for Grafana alert webhook requests | `""` | secret |
 | `SLACK_WEBHOOK_URL` | Optional Slack incoming webhook URL | `""` | secret URL |
 | `COOLDOWN_FILE_PATH` | Path to the JSON cooldown state file | `./rebalance_cooldowns.json` | `/data/rebalance_cooldowns.json` |
+| `REBALANCE_DRY_RUN` | Log candidate selection without calling Portainer | `false` | `true` or `false` |
+| `COOLDOWN_MINUTES` | Cooldown window in minutes after a rebalance | `60` | `60` |
+| `SCHEDULE_INTERVAL_SECONDS` | Scheduler interval in seconds (`scheduled`/`both` modes) | `15` | `15` |
+| `COLDBOX_REINIT_PASSWORD` | Password required for `?fwreinit=true` | `""` | secret |
 
 ## Example `.env` (API Mode)
 

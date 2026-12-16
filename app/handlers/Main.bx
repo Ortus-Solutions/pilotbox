@@ -53,25 +53,6 @@ class extends="coldbox.system.EventHandler" {
 	}
 
 	/**
-	 * Produce some restfulf data
-	 */
-	function data( event, rc, prc ){
-		return [
-			{ "id" : createUUID(), "name" : "Luis" },
-			{ "id" : createUUID(), "name" : "Joe" },
-			{ "id" : createUUID(), "name" : "Bob" },
-			{ "id" : createUUID(), "name" : "Darth" }
-		];
-	}
-
-	/**
-	 * Relocation example
-	 */
-	function doSomething( event, rc, prc ){
-		relocate( "main.index" );
-	}
-
-	/**
 	 * --------------------------------------------------------------------------
 	 * Implicit Actions
 	 * --------------------------------------------------------------------------

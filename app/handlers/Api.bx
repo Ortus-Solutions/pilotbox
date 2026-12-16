@@ -6,6 +6,7 @@ class extends="coldbox.system.EventHandler" {
   property name="apiToken" inject="coldbox:setting:REBALANCE_API_TOKEN";
   property name="grafanaWebhookToken" inject="coldbox:setting:GRAFANA_WEBHOOK_TOKEN";
   property name="rebalanceMode" inject="coldbox:setting:REBALANCE_MODE";
+  property name="cooldownMinutes" inject="coldbox:setting:COOLDOWN_MINUTES";
 
   function cooldowns(event, rc, prc) {
     if (!authorize(event)) {
@@ -17,10 +18,12 @@ class extends="coldbox.system.EventHandler" {
     var data = [];
     var cooldowns = variables.cooldownStore.getCooldowns();
 
+    var effectiveCooldownMinutes = val(variables.cooldownMinutes ?: 60) > 0 ? val(variables.cooldownMinutes) : 60;
+
     for (var serviceName in cooldowns) {
       try {
         var lastRebalance = parseDateTime(cooldowns[serviceName]);
-        var expiresAt = dateAdd("n", 60, lastRebalance);
+        var expiresAt = dateAdd("n", effectiveCooldownMinutes, lastRebalance);
         data.append({
           service: serviceName,
           lastRebalance: dateTimeFormat(lastRebalance, "yyyy-MM-dd'T'HH:mm:ss"),
@@ -246,7 +249,8 @@ class extends="coldbox.system.EventHandler" {
     var authorization = trim(event.getHTTPHeader(header = "Authorization", defaultValue = ""));
     var bearerToken = reReplaceNoCase(authorization, "^Bearer\s+", "");
 
-    return apiKey == variables.apiToken || (len(bearerToken) && bearerToken == variables.apiToken);
+    return tokensMatch(apiKey, variables.apiToken) ||
+      (len(bearerToken) && tokensMatch(bearerToken, variables.apiToken));
   }
 
   private boolean function authorizeGrafana(required any event) {
@@ -259,9 +263,6 @@ class extends="coldbox.system.EventHandler" {
     }
     if (!len(expectedToken) && server.system.environment.keyExists("GRAFANA_WEBHOOK_TOKEN")) {
       expectedToken = trim(server.system.environment.GRAFANA_WEBHOOK_TOKEN);
-    }
-    if (!len(expectedToken)) {
-      expectedToken = trim(variables.apiToken);
     }
 
     if (!len(expectedToken)) {
@@ -284,9 +285,21 @@ class extends="coldbox.system.EventHandler" {
       webhookToken = trim(cgi.http_x_webhook_token);
     }
 
-    return bearerToken == expectedToken ||
-      grafanaToken == expectedToken ||
-      webhookToken == expectedToken ||
-      apiToken == expectedToken;
+    return tokensMatch(bearerToken, expectedToken) ||
+      tokensMatch(grafanaToken, expectedToken) ||
+      tokensMatch(webhookToken, expectedToken) ||
+      tokensMatch(apiToken, expectedToken);
+  }
+
+  private boolean function tokensMatch(required string provided, required string expected) {
+    if (!len(arguments.provided) || !len(arguments.expected)) {
+      return false;
+    }
+
+    var messageDigest = createObject("java", "java.security.MessageDigest");
+    return messageDigest.isEqual(
+      arguments.provided.getBytes("UTF-8"),
+      arguments.expected.getBytes("UTF-8")
+    );
   }
 }

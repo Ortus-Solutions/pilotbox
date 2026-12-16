@@ -19,6 +19,8 @@ class accessors="true" {
   property name="rebalanceMode" inject="coldbox:setting:REBALANCE_MODE";
   /** Comma-separated service names that must not be rebalanced. */
   property name="excludedServices" inject="coldbox:setting:PILOTBOX_EXCLUDE_TO_REBALANCE";
+  /** When true, logs candidate selection without calling Portainer updateService. */
+  property name="dryRun" inject="coldbox:setting:REBALANCE_DRY_RUN";
   /** LogBox logger for this service. */
   property name="logger" inject="logbox:logger:{this}";
   /** Portainer API collaborator. */
@@ -183,49 +185,51 @@ class accessors="true" {
     required array excludedServices,
     required string logPrefix
   ) {
-    var maxCandidates = min(arrayLen(arguments.candidates), static.MAX_FALLBACK_SERVICES);
+    bx:lock name="pilotbox_rebalance_execution" type="exclusive" timeout="30" {
+      var maxCandidates = min(arrayLen(arguments.candidates), static.MAX_FALLBACK_SERVICES);
 
-    for (var serviceIndex = 1; serviceIndex <= maxCandidates; serviceIndex++) {
-      var candidate = arguments.candidates[serviceIndex];
+      for (var serviceIndex = 1; serviceIndex <= maxCandidates; serviceIndex++) {
+        var candidate = arguments.candidates[serviceIndex];
 
-      if (!variables.cooldownStore.canRebalance(candidate.name, arguments.excludedServices)) {
+        if (!variables.cooldownStore.canRebalance(candidate.name, arguments.excludedServices)) {
+          variables.logger.info(
+            arguments.logPrefix & " Skipping service " & candidate.name &
+            " (" & (round(val(candidate.memory[2]) * 100) / 100) & " GB): in exclusion list or active cooldown." &
+            " Proceeding to next candidate."
+          );
+          continue;
+        }
+
         variables.logger.info(
-          arguments.logPrefix & " Skipping service " & candidate.name &
-          " (" & (round(val(candidate.memory[2]) * 100) / 100) & " GB): in exclusion list or active cooldown." &
-          " Proceeding to next candidate."
-        );
-        continue;
-      }
-
-      variables.logger.info(
-        arguments.logPrefix & " Attempting rebalance for candidate" &
-        " node=" & arguments.node &
-        " service=" & candidate.name &
-        " memoryGb=" & (round(val(candidate.memory[2]) * 100) / 100)
-      );
-
-      var result = processCandidate(candidate);
-      if (result.success) {
-        variables.logger.info(
-          arguments.logPrefix & " Rebalance completed" &
+          arguments.logPrefix & " Attempting rebalance for candidate" &
           " node=" & arguments.node &
           " service=" & candidate.name &
-          " serviceId=" & result.serviceId
+          " memoryGb=" & (round(val(candidate.memory[2]) * 100) / 100)
         );
-        return {
-          success: true,
-          node: arguments.node,
-          candidate: candidate,
-          serviceId: result.serviceId,
-          warnings: isArray(result.warnings) ? result.warnings : [],
-          message: result.message
-        };
-      }
 
-      variables.logger.warn(
-        arguments.logPrefix & " Rebalance failed for " & candidate.name &
-        ": " & result.message & ". Proceeding to next most resource usage service."
-      );
+        var result = processCandidate(candidate);
+        if (result.success) {
+          variables.logger.info(
+            arguments.logPrefix & " Rebalance completed" &
+            " node=" & arguments.node &
+            " service=" & candidate.name &
+            " serviceId=" & result.serviceId
+          );
+          return {
+            success: true,
+            node: arguments.node,
+            candidate: candidate,
+            serviceId: result.serviceId,
+            warnings: isArray(result.warnings) ? result.warnings : [],
+            message: result.message
+          };
+        }
+
+        variables.logger.warn(
+          arguments.logPrefix & " Rebalance failed for " & candidate.name &
+          ": " & result.message & ". Proceeding to next most resource usage service."
+        );
+      }
     }
 
     return {
@@ -352,6 +356,17 @@ class accessors="true" {
         serviceId: "",
         warnings: [],
         message: "The Portainer service ID could not be found."
+      };
+    }
+
+    if (lcase(trim(toString(variables.dryRun ?: false))) == "true") {
+      variables.logger.info("[dry-run] Would rebalance service " & arguments.candidate.name & " (" & serviceId & ").");
+      return {
+        success: true,
+        dryRun: true,
+        serviceId: serviceId,
+        warnings: [],
+        message: "Dry-run mode enabled; skipped Portainer service update."
       };
     }
 

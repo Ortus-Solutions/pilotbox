@@ -8,6 +8,8 @@
 class accessors="true" {
 	/** Absolute path to the service cooldown JSON file. */
 	property name="cooldownFilePath" inject="coldbox:setting:COOLDOWN_FILE_PATH";
+	/** Cooldown window in minutes after a successful rebalance. */
+	property name="cooldownMinutes" inject="coldbox:setting:COOLDOWN_MINUTES";
 	/** LogBox logger for cooldown operations. */
 	property name="logger" inject="logbox:logger:{this}";
 
@@ -56,18 +58,22 @@ class accessors="true" {
 		// 2. Check Cooldown File (1 hour)
 		var cooldownData = getCooldowns();
 
+		var effectiveCooldownMinutes = val( variables.cooldownMinutes ?: 60 ) > 0 ? val( variables.cooldownMinutes ) : 60;
+
 		if (cooldownData.keyExists(arguments.serviceName)) {
 			try {
 				var lastRebalance = parseDateTime(cooldownData[arguments.serviceName]);
-				// If it's been less than 60 minutes, skip it
-				if (dateDiff("n", lastRebalance, now()) < 60) {
+				if (dateDiff("n", lastRebalance, now()) < effectiveCooldownMinutes) {
 					variables.logger.info("⏳ Skipping '#arguments.serviceName#': Cooldown active. (Last run: #dateTimeFormat(lastRebalance, 'HH:mm')#)");
 					return false;
 				}
 			} catch (any exception) {
 				variables.logger.warn("Ignoring invalid cooldown timestamp for '#arguments.serviceName#'.");
-				structDelete(cooldownData, arguments.serviceName);
-				fileWrite(variables.cooldownFilePath, jsonSerialize(cooldownData));
+				bx:lock name="pilotbox_cooldown_store" type="exclusive" timeout="5" {
+					var latestCooldowns = getCooldowns();
+					structDelete(latestCooldowns, arguments.serviceName);
+					fileWrite(variables.cooldownFilePath, jsonSerialize(latestCooldowns));
+				}
 			}
 		}
 

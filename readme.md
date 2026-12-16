@@ -111,6 +111,10 @@ Copy `.env.example` to `.env` for local development. Never commit `.env` or real
 | `GRAFANA_WEBHOOK_TOKEN` | Token for Grafana webhook requests | secret |
 | `SLACK_WEBHOOK_URL` | Optional Slack incoming webhook | secret URL |
 | `COOLDOWN_FILE_PATH` | Cooldown JSON path | `/data/rebalance_cooldowns.json` |
+| `REBALANCE_DRY_RUN` | Log candidate selection without updating Portainer | `false` |
+| `COOLDOWN_MINUTES` | Cooldown window in minutes | `60` |
+| `SCHEDULE_INTERVAL_SECONDS` | Scheduler interval in seconds | `15` |
+| `COLDBOX_REINIT_PASSWORD` | Password for `?fwreinit=true` | secret |
 
 Restart or reinitialize ColdBox after changing `.env`:
 

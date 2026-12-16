@@ -2,6 +2,7 @@ class {
 
 	property name="prometheusService" inject="PrometheusService";
 	property name="rebalanceMode" inject="coldbox:setting:REBALANCE_MODE";
+	property name="scheduleIntervalSeconds" inject="coldbox:setting:SCHEDULE_INTERVAL_SECONDS";
 
 	/**
 	 * Configure the ColdBox Scheduler
@@ -33,9 +34,11 @@ class {
 		 * that you can use to register your tasks configurations.
 		 */
 
+		var intervalSeconds = val( variables.scheduleIntervalSeconds ?: 15 ) > 0 ? val( variables.scheduleIntervalSeconds ) : 15;
+
 		task("rebalance-cluster")
 			.call( () => scheduledService.checkSwarmMetrics())
-			.every( 15, "seconds");
+			.every( intervalSeconds, "seconds");
 
 	}
 

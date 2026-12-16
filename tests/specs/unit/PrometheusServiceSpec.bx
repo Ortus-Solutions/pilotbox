@@ -221,6 +221,32 @@ class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
 				expect( attemptedServices ).toHaveLength( 5 );
 				expect( attemptedServices ).toBe( [ "svc_1", "svc_2", "svc_3", "svc_4", "svc_5" ] );
 			});
+
+			it( "skips Portainer update and cooldown write when dryRun is enabled", function() {
+				variables.prometheusService.setDryRun( true );
+
+				var mockPortainer = createMock( "app.models.PortainerClient" );
+				mockPortainer.$( method = "getServiceId", returns = "svc-id-dry" );
+				mockPortainer.$( method = "updateService", returns = { success: true, warnings: [] } );
+				variables.prometheusService.setPortainerClient( mockPortainer );
+
+				var mockCooldown = createMock( "app.models.CooldownStore" );
+				mockCooldown.$( method = "recordRebalance" );
+				variables.prometheusService.setCooldownStore( mockCooldown );
+
+				var result = variables.prometheusService.processCandidate( {
+					name: "svc_dry",
+					node: "swarm1",
+					memory: [ 0, "1.5" ]
+				} );
+
+				expect( result.success ).toBeTrue();
+				expect( result.dryRun ).toBeTrue();
+				expect( mockPortainer.$never( "updateService" ) ).toBeTrue();
+				expect( mockCooldown.$never( "recordRebalance" ) ).toBeTrue();
+
+				variables.prometheusService.setDryRun( false );
+			});
 		});
 	}
 }

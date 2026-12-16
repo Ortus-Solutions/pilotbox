@@ -48,18 +48,6 @@ class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
 				expect( event.getRenderedContent() ).toInclude( "Rebalance cooldowns" );
 			} );
 
-			it( "can render some restful data", () => {
-				var event = this.post( "main.data" );
-
-				debug( event.getHandlerResults() );
-				expect( event.getRenderedContent() ).toBeJSON();
-			} );
-
-			it( "can do a relocation", () => {
-				var event = execute( event = "main.doSomething" );
-				expect( event.getValue( "relocate_event", "" ) ).toBe( "main.index" );
-			} );
-
 			it( "can startup executable code", () => {
 				var event = execute( "main.onAppInit" );
 			} );
