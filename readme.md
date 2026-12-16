@@ -1,12 +1,12 @@
 # PilotBox
 
-PilotBox is a ColdBox application running on [BoxLang](https://boxlang.io) that monitors Docker Swarm node memory through Prometheus and rebalances eligible high-memory services through Portainer.
+PilotBox is a ColdBox application running on [BoxLang](https://boxlang.io) built for **Docker Swarm** clusters. It monitors Swarm node and service memory through Prometheus and rebalances eligible high-memory services through Portainer.
 
 It supports three operating modes:
 
 - `scheduled`: automatic checks run every 15 seconds through the ColdBox scheduler.
-- `api`: automatic scheduling is disabled; rebalancing is triggered by authenticated API calls or Grafana webhooks.
-- `both`: scheduled checks and API-triggered rebalancing are enabled.
+- `api`: automatic scheduling is disabled; an external trigger component—such as a **Grafana Alerting** webhook or any automation/script reaching the PilotBox API—is required to trigger rebalancing.
+- `both`: scheduled checks and external API/Grafana-triggered rebalancing are enabled.
 
 A successful service update records a 60-minute cooldown and sends a Slack notification when `SLACK_WEBHOOK_URL` is configured.
 
@@ -166,6 +166,7 @@ Guides:
 - [Installation](docs/getting-started/installation.md)
 - [Configuration](docs/getting-started/configuration.md)
 - [API Reference](docs/operations/api-reference.md)
+- [Deployment Examples](docs/operations/deployments.md)
 - [Grafana, Docker & Testing](docs/operations/grafana-and-docker.md)
 
 ## Docker Build
