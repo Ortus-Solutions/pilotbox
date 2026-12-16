@@ -15,10 +15,13 @@ docker/.db/**
 # Vite
 /public/includes/build/**
 
-# logs + tests
+# logs + tests + runtime state
 app/logs/**
 runtime/logs/**
 tests/results/**
+tmp_cooldowns.json
+tests/tmp_cooldowns.json
+public/rebalance_cooldowns.json
 
 # npm
 **/node_modules/*

@@ -1,14 +1,27 @@
 {
     "name":"pilotbox",
     "version":"1.0.0",
-    "author":"You",
+    "author":"Oscar Tisnado / Ortus Solutions",
     "location":"forgeboxStorage",
     "slug":"pilotbox",
     "createPackageDirectory":false,
     "type":"mvc",
     "language":"boxlang",
-    "keywords":"boxlang",
-    "shortDescription":"The default starter template for a ColdBox application using BoxLang",
+    "keywords":[
+        "coldbox",
+        "boxlang",
+        "docker-swarm",
+        "prometheus",
+        "grafana",
+        "portainer"
+    ],
+    "license":[
+        {
+            "type":"Apache-2.0",
+            "url":"https://www.apache.org/licenses/LICENSE-2.0"
+        }
+    ],
+    "shortDescription":"Automated Docker Swarm service rebalancing application for ColdBox/BoxLang using Prometheus, Grafana webhooks, and Portainer.",
     "ignore":[],
     "dependencies":{
         "coldbox":"^8.0.0",
@@ -52,5 +65,5 @@
             }
         ]
     },
-    "description":"A ColdBox Application created with the ColdBox CLI"
+    "description":"ColdBox application running on BoxLang that monitors Docker Swarm node memory via Prometheus and Grafana webhooks, and rebalances eligible services through Portainer with cooldown tracking and Slack notifications."
 }
