@@ -1,0 +1,146 @@
+name: PilotBox Release
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_call:
+    inputs:
+      snapshot:
+        description: "Is this a snapshot build?"
+        required: false
+        default: false
+        type: boolean
+
+  workflow_dispatch:
+    inputs:
+      snapshot:
+        description: "Publish as a snapshot build?"
+        required: false
+        default: false
+        type: boolean
+
+env:
+  SNAPSHOT: ${{ inputs.snapshot || false }}
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+    permissions:
+      contents: read
+      checks: write
+
+  release:
+    name: Build & Publish to ForgeBox
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Setup BoxLang & CommandBox CLI
+        uses: ortus-boxlang/setup-boxlang@main
+        with:
+          modules: bx-cli
+          forgeboxAPIKey: ${{ secrets.FORGEBOX_API_TOKEN }}
+
+      - name: Setup Version
+        run: |
+          PACKAGE_VERSION=$(jq -r '.version' box.json)
+          echo "VERSION=${PACKAGE_VERSION}" >> "$GITHUB_ENV"
+          if [ "${SNAPSHOT}" = "true" ]; then
+            BUILD_VERSION="${PACKAGE_VERSION}-snapshot+${GITHUB_RUN_NUMBER}"
+          else
+            BUILD_VERSION="${PACKAGE_VERSION}+${GITHUB_RUN_NUMBER}"
+          fi
+          box package set version="${BUILD_VERSION}"
+          cd packages/pilotbox && box package set version="${BUILD_VERSION}"
+
+      - name: Install Production Dependencies
+        run: box install --production
+
+      - name: Tag Version
+        if: env.SNAPSHOT == 'false'
+        uses: rickstaa/action-create-tag@v1.7.2
+        with:
+          tag: "v${{ env.VERSION }}"
+          force_push_tag: true
+          message: "Release v${{ env.VERSION }}"
+
+      - name: Check ForgeBox Token
+        id: forgebox_configured
+        env:
+          FORGEBOX_API_TOKEN: ${{ secrets.FORGEBOX_API_TOKEN }}
+        run: |
+          if [ -n "$FORGEBOX_API_TOKEN" ]; then
+            echo "is_set=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_set=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish to ForgeBox
+        if: ${{ steps.forgebox_configured.outputs.is_set == 'true' }}
+        run: |
+          box forgebox publish
+          cd packages/pilotbox && box forgebox publish
+
+      - name: Create GitHub Release
+        if: env.SNAPSHOT == 'false'
+        uses: taiki-e/create-gh-release-action@v1.11.0
+        continue-on-error: true
+        with:
+          title: "v${{ env.VERSION }}"
+          token: ${{ secrets.GITHUB_TOKEN }}
+          ref: refs/tags/v${{ env.VERSION }}
+
+  prep_next_release:
+    name: Prep Next Release
+    if: ${{ inputs.snapshot != true && github.ref == 'refs/heads/main' }}
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Development Branch
+        uses: actions/checkout@v4
+        with:
+          ref: development
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Setup BoxLang & CommandBox CLI
+        uses: ortus-boxlang/setup-boxlang@main
+        with:
+          modules: bx-cli
+
+      - name: Bump Version
+        run: |
+          box bump --patch --!TagVersion
+          NEW_VERSION=$(jq -r '.version' box.json)
+          cd packages/pilotbox && box package set version="${NEW_VERSION}"
+          git pull
+
+      - name: Commit Version Bump
+        uses: EndBug/add-and-commit@v10
+        with:
+          author_name: GitHub Actions
+          author_email: info@ortussolutions.com
+          message: "chore: version bump"
+          add: |
+            box.json
+            packages/pilotbox/box.json

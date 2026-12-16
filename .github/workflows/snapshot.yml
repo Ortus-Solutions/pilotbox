@@ -1,0 +1,17 @@
+name: PilotBox Snapshot Release
+
+on:
+  push:
+    branches:
+      - development
+  workflow_dispatch:
+
+jobs:
+  snapshot:
+    uses: ./.github/workflows/release.yml
+    with:
+      snapshot: true
+    secrets: inherit
+    permissions:
+      contents: write
+      checks: write
