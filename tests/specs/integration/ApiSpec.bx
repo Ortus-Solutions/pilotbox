@@ -184,6 +184,30 @@ class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
 				sleep( 150 );
 				expect( checkCalled ).toBeTrue();
 			} );
+
+			it( "rejects PromQL injection payloads in node/instance parameters and Grafana alerts", function() {
+				prepareMock( getRequestContext() )
+					.$( method = "getHTTPHeader", callback = function( header = "", defaultValue = "" ) {
+						return lcase( arguments.header ) == "x-api-key" ? "test-api-token" : arguments.defaultValue;
+					} );
+
+				var rc = getRequestContext().getCollection();
+				rc.instance = 'swarm1"} or up{job!="';
+
+				var payload = variables.api.rebalance(
+					getRequestContext(),
+					rc,
+					getRequestContext().getPrivateCollection()
+				);
+				expect( payload.error ).toBeTrue();
+				expect( payload.message ).toBe( "Invalid node or instance identifier." );
+
+				var queued = variables.api.getQueuedGrafanaNodes( [
+					{ status: "firing", labels: { instance: 'swarm1"}' } },
+					{ status: "firing", labels: { instance: "swarm2:9100" } }
+				] );
+				expect( queued ).toBe( [ "swarm2:9100" ] );
+			} );
 		} );
 	}
 }

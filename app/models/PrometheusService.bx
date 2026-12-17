@@ -109,6 +109,14 @@ class accessors="true" {
    * @return struct containing success, node, candidate, service ID, warnings, and message.
    */
   function rebalanceNode(required string instance, string sourceIp = "", string forwardedFor = "") {
+    if (!isValidNodeIdentifier(arguments.instance)) {
+      variables.logger.warn("[api] Rebalance rejected due to invalid node identifier.");
+      return {
+        success: false,
+        node: arguments.instance,
+        message: "Invalid node or instance identifier."
+      };
+    }
     var startedAt = getTickCount();
     variables.logger.info(
       "[api] Rebalance requested" &
@@ -295,6 +303,10 @@ class accessors="true" {
    * @return array of candidate structs [{ node, name, memory }].
    */
   function getNodeServices(required struct highMemoryNode) {
+    if (!arguments.highMemoryNode.keyExists("node") || !isValidNodeIdentifier(toString(arguments.highMemoryNode.node))) {
+      variables.logger.warn("Rejected invalid node identifier in getNodeServices.");
+      return [];
+    }
     var nodeServiceQuery = 'sort_desc(topk(5,round(sum by (container_label_com_docker_swarm_service_name) (container_memory_working_set_bytes{instance="' & arguments.highMemoryNode.node & '", container_label_com_docker_swarm_service_name!=""})/1073741824,0.01)))';
     var response = runPromQuery(variables.prometheusUrl, nodeServiceQuery);
     var candidates = [];
@@ -390,6 +402,17 @@ class accessors="true" {
         message: "Portainer did not confirm the service update."
       };
     }
+  }
+
+  /**
+   * Validates that a Prometheus node/instance identifier contains only safe characters.
+   *
+   * @value Node or instance identifier to validate.
+   * @return boolean indicating whether the identifier is safe for PromQL interpolation.
+   */
+  boolean function isValidNodeIdentifier(required string value) {
+    var trimmed = trim(arguments.value);
+    return len(trimmed) > 0 && len(trimmed) <= 253 && reFind("^[a-zA-Z0-9._:-]+$", trimmed) > 0;
   }
 
   /**

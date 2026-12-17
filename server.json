@@ -13,6 +13,10 @@
             "enable":true,
             "port":"8080"
         },
+        "ssl":{
+            "enable":true,
+            "port":"8081"
+        },
         "host":"0.0.0.0",
         "webroot":"public",
         "rewrites":{
@@ -23,7 +27,10 @@
             "/tests":"./tests/"
         },
         "rules":[
-            "warm-up-server( '/' )"
+            "warm-up-server( '/' )",
+            "method(TRACE) -> response-code(405)",
+            "path-prefix('/app') -> response-code(404)",
+            "regex('^/(?!index\\.bxm$|tests/).*\\.(bx|bxm|cfc|cfm)$') -> response-code(404)"
         ]
     },
     "openbrowser":"false",

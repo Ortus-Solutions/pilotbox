@@ -84,6 +84,14 @@ class extends="coldbox.system.EventHandler" {
 		// Place exception handler below:
 	}
 
+	function invalidHTTPMethod( event, rc, prc ){
+		event.renderData(
+			data       = { "error": "Method Not Allowed" },
+			statusCode = 405,
+			statusText = "Method Not Allowed"
+		);
+	}
+
 	function unauthorized( event, rc, prc ){
 		event.setHTTPHeader( name = "WWW-Authenticate", value = 'Basic realm="PilotBox"' );
 		event.renderData( data = "Unauthorized", statusCode = 401 );

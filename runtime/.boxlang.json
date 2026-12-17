@@ -4,6 +4,24 @@
     "whitespaceCompressionEnabled": true,
     "timezone": "UTC",
     "debugMode": "${env.BOXLANG_DEBUG:false}",
+    "security": {
+        "disallowedImports": [
+            "java\\.lang\\.(ProcessBuilder|Runtime)",
+            "java\\.io\\.(FileWriter|PrintWriter)",
+            "java\\.lang\\.reflect\\."
+        ],
+        "disallowedBifs": [
+            "systemExecute",
+            "getSystemInfo"
+        ],
+        "disallowedComponents": [
+            "execute"
+        ],
+        "populateServerSystemScope": false,
+        "disallowedFileOperationExtensions": [
+            "exe", "bat", "sh", "bx", "bxm", "bxs", "php", "jsp", "jar", "dll"
+        ]
+    },
     "mappings": {
         "/app": { "path": "${user-dir}/app", "external": false },
         "/public": "${user-dir}/public",
@@ -39,9 +57,9 @@
     "modules": {
         "bxLens": {
             "settings": {
-                "bar": { "enabled": true, "access": "local", "allowAllIPs": false, "actions": true },
+                "bar": { "enabled": "${env.BXLENS_BAR_ENABLED:false}", "access": "local", "allowAllIPs": false, "actions": true },
                 "console": {
-                    "enabled": true,
+                    "enabled": "${env.BXLENS_CONSOLE_ENABLED:false}",
                     "password": "${env.BXLENS_PASSWORD}",
                     "allowHeapDump": true,
                     "requireHttps": false,

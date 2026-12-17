@@ -11,7 +11,6 @@ class {
     get( "/", "Main.index" );
     get( "/login", "Auth.login" );
     post( "/login", "Auth.authenticate" );
-    get( "/logout", "Auth.logout" );
     post( "/logout", "Auth.logout" );
     get( "/cooldowns", "Main.cooldowns" );
     get( "/main/cooldowns", "Main.cooldowns" );

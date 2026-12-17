@@ -6,8 +6,8 @@ services:
       - "8080:8080"
     environment:
       APPNAME: ${APPNAME:-PilotBox}
-      ENVIRONMENT: ${ENVIRONMENT:-development}
-      BOXLANG_DEBUG: ${BOXLANG_DEBUG:-true}
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      BOXLANG_DEBUG: ${BOXLANG_DEBUG:-false}
       REBALANCE_MODE: ${REBALANCE_MODE:-scheduled}
       PROMETHEUS_SERVER: ${PROMETHEUS_SERVER:-http://prometheus:9090}
       DANGER_MEMORY_THRESHOLD: ${DANGER_MEMORY_THRESHOLD:-65}

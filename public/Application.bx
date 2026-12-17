@@ -16,6 +16,16 @@ class{
 	this.sessionTimeout       = createTimespan( 0, 1, 0, 0 );
 	this.setClientCookies     = true;
 	this.setDomainCookies     = true;
+	this.sessionCookie        = {
+		httpOnly : true,
+		sameSite : "Lax",
+		secure   : (
+			lcase( cgi.https ?: "" ) == "on"
+			|| ( cgi.server_port_secure ?: "" ) == "1"
+			|| ( cgi.server_port ?: "" ) == "8081"
+			|| lcase( cgi.http_x_forwarded_proto ?: "" ) == "https"
+		)
+	};
 	this.timezone             = "UTC";
 	this.whiteSpaceManagement = "smart";
 

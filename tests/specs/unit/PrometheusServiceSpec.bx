@@ -247,6 +247,16 @@ class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
 
 				variables.prometheusService.setDryRun( false );
 			});
+
+			it( "rejects invalid node identifiers to prevent PromQL injection", function() {
+				expect( variables.prometheusService.isValidNodeIdentifier( "swarm-node-01:9100" ) ).toBeTrue();
+				expect( variables.prometheusService.isValidNodeIdentifier( 'swarm1"} or up{job!="' ) ).toBeFalse();
+				expect( variables.prometheusService.getNodeServices( { node: 'swarm1"}' } ) ).toBeEmpty();
+
+				var result = variables.prometheusService.rebalanceNode( 'swarm1"}' );
+				expect( result.success ).toBeFalse();
+				expect( result.message ).toBe( "Invalid node or instance identifier." );
+			});
 		});
 	}
 }

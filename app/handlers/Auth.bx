@@ -17,11 +17,18 @@ class extends="coldbox.system.EventHandler" {
 	}
 
 	function authenticate( event, rc, prc ) {
+		if ( !csrfVerify( token = ( rc.csrf ?: "" ) ) ) {
+			variables.flash.put( "authError", "Invalid or expired security token. Please try again." );
+			relocate( uri = "/login" );
+			return;
+		}
+
 		var username = trim( rc.username ?: "" );
 		var password = rc.password ?: "";
 
 		try {
 			variables.authService.authenticate( username, password );
+			csrfRotate();
 			relocate( uri = "/main/cooldowns" );
 		} catch ( any exception ) {
 			variables.flash.put( "authError", "Invalid username or password." );
@@ -30,7 +37,12 @@ class extends="coldbox.system.EventHandler" {
 	}
 
 	function logout( event, rc, prc ) {
+		if ( !csrfVerify( token = ( rc.csrf ?: "" ) ) ) {
+			relocate( uri = "/main/cooldowns" );
+			return;
+		}
 		variables.authService.logout();
+		csrfRotate();
 		relocate( uri = "/login" );
 	}
 

@@ -72,6 +72,10 @@ class extends="coldbox.system.EventHandler" {
       event.setHTTPHeader(statusCode = 400);
       return { error: true, message: "A node or instance value is required." };
     }
+    if (!variables.prometheusService.isValidNodeIdentifier(instance)) {
+      event.setHTTPHeader(statusCode = 400);
+      return { error: true, message: "Invalid node or instance identifier." };
+    }
 
     var sourceIp = cgi.keyExists("remote_addr") ? cgi.remote_addr : "unknown";
     var forwardedFor = event.getHTTPHeader(header = "X-Forwarded-For", defaultValue = "");
@@ -108,6 +112,11 @@ class extends="coldbox.system.EventHandler" {
       instance = trim(rc.instance);
     } else if (rc.keyExists("node")) {
       instance = trim(rc.node);
+    }
+
+    if (len(instance) && !variables.prometheusService.isValidNodeIdentifier(instance)) {
+      event.setHTTPHeader(statusCode = 400);
+      return { error: true, message: "Invalid node or instance identifier." };
     }
 
     var runAsync = rc.keyExists("async") && isBoolean(rc.async) && rc.async;
@@ -204,6 +213,9 @@ class extends="coldbox.system.EventHandler" {
       }
 
       instance = trim(instance);
+      if (!variables.prometheusService.isValidNodeIdentifier(instance)) {
+        continue;
+      }
       if (!queuedInstances.keyExists(instance)) {
         queuedInstances[instance] = true;
         queuedNodes.append(instance);
@@ -261,7 +273,7 @@ class extends="coldbox.system.EventHandler" {
     if (!len(expectedToken)) {
       expectedToken = trim(getSystemSetting("GRAFANA_WEBHOOK_TOKEN", ""));
     }
-    if (!len(expectedToken) && server.system.environment.keyExists("GRAFANA_WEBHOOK_TOKEN")) {
+    if (!len(expectedToken) && structKeyExists(server, "system") && structKeyExists(server.system, "environment") && server.system.environment.keyExists("GRAFANA_WEBHOOK_TOKEN")) {
       expectedToken = trim(server.system.environment.GRAFANA_WEBHOOK_TOKEN);
     }
 
