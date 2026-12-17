@@ -19,6 +19,13 @@ services:
       GRAFANA_WEBHOOK_TOKEN: ${GRAFANA_WEBHOOK_TOKEN:-}
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
       COOLDOWN_FILE_PATH: /data/rebalance_cooldowns.json
+      PILOTBOX_UI_USER: ${PILOTBOX_UI_USER:-admin}
+      PILOTBOX_UI_PASSWORD: ${PILOTBOX_UI_PASSWORD:-}
+      REDIS_HOST: ${REDIS_HOST:-}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_DATABASE: ${REDIS_DATABASE:-0}
+      REDIS_USE_SSL: ${REDIS_USE_SSL:-false}
     volumes:
       - ${PILOTBOX_DATA_DIR:-./data}:/data
     restart: unless-stopped
@@ -28,3 +35,9 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    profiles: ["redis"]
+    ports:
+      - "6379:6379"

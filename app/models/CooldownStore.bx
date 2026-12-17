@@ -1,17 +1,34 @@
 /**
- * Persists service rebalance timestamps in a JSON cooldown file.
+ * Persists service rebalance timestamps in Redis (when REDIS_HOST is configured)
+ * or in a local JSON cooldown file otherwise.
  *
- * A service remains unavailable for 60 minutes after a successful update.
+ * A service remains unavailable for COOLDOWN_MINUTES (default 60) after a successful update.
  *
  * @author PilotBox
  */
 class accessors="true" {
-	/** Absolute path to the service cooldown JSON file. */
+	/** Absolute path to the service cooldown JSON file (used when Redis is disabled). */
 	property name="cooldownFilePath" inject="coldbox:setting:COOLDOWN_FILE_PATH";
 	/** Cooldown window in minutes after a successful rebalance. */
 	property name="cooldownMinutes" inject="coldbox:setting:COOLDOWN_MINUTES";
+	/** Optional Redis host; when non-empty, cooldowns are stored in Redis via CacheBox. */
+	property name="redisHost" inject="coldbox:setting:REDIS_HOST";
+	/** CacheBox factory used when Redis is enabled. */
+	property name="cacheBox" inject="cachebox";
 	/** LogBox logger for cooldown operations. */
 	property name="logger" inject="logbox:logger:{this}";
+
+	static {
+		REDIS_COOLDOWN_CACHE = "pilotboxCooldowns";
+		REDIS_COOLDOWN_KEY   = "pilotbox:rebalance:cooldowns";
+	}
+
+	/**
+	 * Returns whether Redis-backed cooldown storage is active.
+	 */
+	boolean function isRedisEnabled() {
+		return len( trim( variables.redisHost ?: "" ) ) > 0;
+	}
 
 	/**
 	 * Returns the configured cooldown file path.
@@ -28,11 +45,28 @@ class accessors="true" {
 	 * @return struct keyed by service name, or an empty struct when unavailable.
 	 */
 	function getCooldowns() {
-		if (fileExists(variables.cooldownFilePath)) {
+		if ( isRedisEnabled() ) {
 			try {
-				return jsonDeserialize(fileRead(variables.cooldownFilePath));
-			} catch (any exception) {
-				variables.logger.error("Failed to read or parse cooldown file: " & exception.message);
+				var cache = variables.cacheBox.getCache( static.REDIS_COOLDOWN_CACHE );
+				var stored = cache.get( static.REDIS_COOLDOWN_KEY );
+				if ( isStruct( stored ) ) {
+					return stored;
+				}
+				if ( isSimpleValue( stored ) && len( trim( stored ) ) ) {
+					return jsonDeserialize( stored );
+				}
+				return {};
+			} catch ( any exception ) {
+				variables.logger.error( "Failed to read cooldowns from Redis: " & exception.message );
+				return {};
+			}
+		}
+
+		if ( fileExists( variables.cooldownFilePath ) ) {
+			try {
+				return jsonDeserialize( fileRead( variables.cooldownFilePath ) );
+			} catch ( any exception ) {
+				variables.logger.error( "Failed to read or parse cooldown file: " & exception.message );
 				return {};
 			}
 		}
@@ -48,31 +82,30 @@ class accessors="true" {
 	 */
 	function canRebalance( required string serviceName, required array excludedServices ) {
 		// 1. Check Exclusion List
-		for (var excludedIndex = 1; excludedIndex <= arrayLen(arguments.excludedServices); excludedIndex++) {
-			if (trim(arguments.excludedServices[excludedIndex]) == arguments.serviceName) {
-				variables.logger.info("⏭️ Skipping '#arguments.serviceName#': Found in PILOTBOX_EXCLUDE_TO_REBALANCE.");
+		for ( var excludedIndex = 1; excludedIndex <= arrayLen( arguments.excludedServices ); excludedIndex++ ) {
+			if ( trim( arguments.excludedServices[ excludedIndex ] ) == arguments.serviceName ) {
+				variables.logger.info( "⏭️ Skipping '#arguments.serviceName#': Found in PILOTBOX_EXCLUDE_TO_REBALANCE." );
 				return false;
 			}
 		}
 
-		// 2. Check Cooldown File (1 hour)
+		// 2. Check Cooldown Window
 		var cooldownData = getCooldowns();
-
 		var effectiveCooldownMinutes = val( variables.cooldownMinutes ?: 60 ) > 0 ? val( variables.cooldownMinutes ) : 60;
 
-		if (cooldownData.keyExists(arguments.serviceName)) {
+		if ( cooldownData.keyExists( arguments.serviceName ) ) {
 			try {
-				var lastRebalance = parseDateTime(cooldownData[arguments.serviceName]);
-				if (dateDiff("n", lastRebalance, now()) < effectiveCooldownMinutes) {
-					variables.logger.info("⏳ Skipping '#arguments.serviceName#': Cooldown active. (Last run: #dateTimeFormat(lastRebalance, 'HH:mm')#)");
+				var lastRebalance = parseDateTime( cooldownData[ arguments.serviceName ] );
+				if ( dateDiff( "n", lastRebalance, now() ) < effectiveCooldownMinutes ) {
+					variables.logger.info( "⏳ Skipping '#arguments.serviceName#': Cooldown active. (Last run: #dateTimeFormat( lastRebalance, 'HH:mm' )#)" );
 					return false;
 				}
-			} catch (any exception) {
-				variables.logger.warn("Ignoring invalid cooldown timestamp for '#arguments.serviceName#'.");
+			} catch ( any exception ) {
+				variables.logger.warn( "Ignoring invalid cooldown timestamp for '#arguments.serviceName#'." );
 				bx:lock name="pilotbox_cooldown_store" type="exclusive" timeout="5" {
 					var latestCooldowns = getCooldowns();
-					structDelete(latestCooldowns, arguments.serviceName);
-					fileWrite(variables.cooldownFilePath, jsonSerialize(latestCooldowns));
+					structDelete( latestCooldowns, arguments.serviceName );
+					saveCooldowns( latestCooldowns, effectiveCooldownMinutes );
 				}
 			}
 		}
@@ -87,10 +120,20 @@ class accessors="true" {
 	 * @return void
 	 */
 	function recordRebalance( required string serviceName ) {
+		var effectiveCooldownMinutes = val( variables.cooldownMinutes ?: 60 ) > 0 ? val( variables.cooldownMinutes ) : 60;
 		bx:lock name="pilotbox_cooldown_store" type="exclusive" timeout="5" {
 			var cooldownData = getCooldowns();
 			cooldownData[ arguments.serviceName ] = dateTimeFormat( now(), "yyyy-MM-dd'T'HH:mm:ss" );
-			fileWrite( variables.cooldownFilePath, jsonSerialize( cooldownData ) );
+			saveCooldowns( cooldownData, effectiveCooldownMinutes );
 		}
+	}
+
+	private void function saveCooldowns( required struct cooldownData, required numeric ttlMinutes ) {
+		if ( isRedisEnabled() ) {
+			var cache = variables.cacheBox.getCache( static.REDIS_COOLDOWN_CACHE );
+			cache.set( static.REDIS_COOLDOWN_KEY, jsonSerialize( arguments.cooldownData ), arguments.ttlMinutes );
+			return;
+		}
+		fileWrite( variables.cooldownFilePath, jsonSerialize( arguments.cooldownData ) );
 	}
 }

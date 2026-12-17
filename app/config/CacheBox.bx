@@ -1,66 +1,143 @@
 class {
 
 	/**
-	 * Configure CacheBox for ColdBox Application Operation
+	 * Configure CacheBox for ColdBox Application Operation.
+	 *
+	 * Enables Redis-backed CacheBox regions (sessions, rateLimit, pilotboxCooldowns)
+	 * ONLY when REDIS_HOST is configured in the environment. Otherwise falls back
+	 * to in-memory ConcurrentStore regions with zero Redis dependency.
 	 */
-	function configure(){
-		/**
-		 * --------------------------------------------------------------------------
-		 * CacheBox Configuration (https://cachebox.ortusbooks.com)
-		 * --------------------------------------------------------------------------
-		 */
+	function configure() {
+		var redisCacheName = configureOptionalRedisCache();
+		var useRedis = len( redisCacheName ) > 0;
+
 		variables.cacheBox = {
-			/**
-			 * --------------------------------------------------------------------------
-			 * Default Cache Configuration
-			 * --------------------------------------------------------------------------
-			 * The defaultCache has an implicit name "default" which is a reserved cache name
-			 * It also has a default provider of cachebox which cannot be changed.
-			 * All timeouts are in minutes
-			 */
-			defaultCache : {
-				objectDefaultTimeout           : 120, // two hours default
-				objectDefaultLastAccessTimeout : 30, // 30 minutes idle time
-				useLastAccessTimeouts          : true,
-				reapFrequency                  : 5,
-				freeMemoryPercentageThreshold  : 0,
-				evictionPolicy                 : "LRU",
-				evictCount                     : 1,
-				maxObjects                     : 300,
-				objectStore                    : "ConcurrentStore", // guaranteed objects
-				coldboxEnabled                 : true
+			defaultCache: {
+				objectDefaultTimeout          : 120,
+				objectDefaultLastAccessTimeout: 30,
+				useLastAccessTimeouts         : true,
+				reapFrequency                 : 5,
+				freeMemoryPercentageThreshold : 0,
+				evictionPolicy                : "LRU",
+				evictCount                    : 1,
+				maxObjects                    : 1000,
+				objectStore                   : "ConcurrentStore",
+				coldboxEnabled                : true
 			},
-			/**
-			 * --------------------------------------------------------------------------
-			 * Custom Cache Regions
-			 * --------------------------------------------------------------------------
-			 * You can use this section to register different cache regions and map them
-			 * to different cache providers
-			 */
-			caches : {
-				/**
-				 * --------------------------------------------------------------------------
-				 * ColdBox Template Cache
-				 * --------------------------------------------------------------------------
-				 * The ColdBox Template cache region is used for event/view caching and
-				 * other internal facilities that might require a more elastic cache.
-				 */
-				template : {
-					provider   : "coldbox.system.cache.providers.CacheBoxColdBoxProvider",
-					properties : {
-						objectDefaultTimeout           : 120,
-						objectDefaultLastAccessTimeout : 30,
-						useLastAccessTimeouts          : true,
-						freeMemoryPercentageThreshold  : 0,
-						reapFrequency                  : 5,
-						evictionPolicy                 : "LRU",
-						evictCount                     : 2,
-						maxObjects                     : 300,
-						objectStore                    : "ConcurrentSoftReferenceStore" // memory sensitive
+			caches: {
+				template: {
+					provider  : "coldbox.system.cache.providers.CacheBoxColdBoxProvider",
+					properties: {
+						objectDefaultTimeout          : 120,
+						objectDefaultLastAccessTimeout: 30,
+						useLastAccessTimeouts         : true,
+						freeMemoryPercentageThreshold : 0,
+						reapFrequency                 : 5,
+						evictionPolicy                : "LRU",
+						evictCount                    : 5,
+						maxObjects                    : 1000,
+						objectStore                   : "ConcurrentSoftReferenceStore"
 					}
-				}
+				},
+
+				sessions: useRedis
+					? {
+						provider  : "coldbox.system.cache.providers.BoxLangColdBoxProvider",
+						properties: { cacheName: redisCacheName }
+					}
+					: {
+						provider  : "coldbox.system.cache.providers.CacheBoxColdBoxProvider",
+						properties: {
+							objectDefaultTimeout          : 60,
+							objectDefaultLastAccessTimeout: 0,
+							useLastAccessTimeouts         : false,
+							freeMemoryPercentageThreshold : 0,
+							reapFrequency                 : 5,
+							evictionPolicy                : "LRU",
+							evictCount                    : 5,
+							maxObjects                    : 5000,
+							objectStore                   : "ConcurrentStore"
+						}
+					},
+
+				rateLimit: useRedis
+					? {
+						provider  : "coldbox.system.cache.providers.BoxLangColdBoxProvider",
+						properties: { cacheName: redisCacheName }
+					}
+					: {
+						provider  : "coldbox.system.cache.providers.CacheBoxColdBoxProvider",
+						properties: {
+							objectDefaultTimeout          : 5,
+							objectDefaultLastAccessTimeout: 0,
+							useLastAccessTimeouts         : false,
+							freeMemoryPercentageThreshold : 0,
+							reapFrequency                 : 1,
+							evictionPolicy                : "LRU",
+							evictCount                    : 25,
+							maxObjects                    : 10000,
+							objectStore                   : "ConcurrentStore"
+						}
+					},
+
+				pilotboxCooldowns: useRedis
+					? {
+						provider  : "coldbox.system.cache.providers.BoxLangColdBoxProvider",
+						properties: { cacheName: redisCacheName }
+					}
+					: {
+						provider  : "coldbox.system.cache.providers.CacheBoxColdBoxProvider",
+						properties: {
+							objectDefaultTimeout          : 120,
+							objectDefaultLastAccessTimeout: 0,
+							useLastAccessTimeouts         : false,
+							freeMemoryPercentageThreshold : 0,
+							reapFrequency                 : 5,
+							evictionPolicy                : "LRU",
+							evictCount                    : 5,
+							maxObjects                    : 2000,
+							objectStore                   : "ConcurrentStore"
+						}
+					}
 			}
-		};
+		}
+	}
+
+	/**
+	 * Registers a BoxLang Redis cache when REDIS_HOST is set and bx-redis is available.
+	 *
+	 * @return string The registered BoxLang cache name, or empty string when Redis is disabled.
+	 */
+	private string function configureOptionalRedisCache() {
+		var redisHost = trim( getSystemSetting( "REDIS_HOST", "" ) );
+		if ( !len( redisHost ) ) {
+			return "";
+		}
+
+		try {
+			var cacheService = createObject( "java", "ortus.boxlang.runtime.BoxRuntime" )
+				.getInstance()
+				.getCacheService();
+			var cacheName = "pilotboxRedis";
+
+			if ( !cacheService.hasCache( cacheName ) ) {
+				var properties = {
+					"host"      : redisHost,
+					"port"      : toString( val( getSystemSetting( "REDIS_PORT", 6379 ) ) ),
+					"password"  : getSystemSetting( "REDIS_PASSWORD", "" ),
+					"database"  : toString( val( getSystemSetting( "REDIS_DATABASE", 0 ) ) ),
+					"useSSL"    : lcase( trim( toString( getSystemSetting( "REDIS_USE_SSL", false ) ) ) ) == "true" ? "true" : "false",
+					"keyprefix" : "pilotbox",
+					"timeout"   : "2000"
+				};
+				cacheService.createCache( cacheName, "Redis", properties );
+			}
+
+			return cacheName;
+		} catch ( any exception ) {
+			writeOutput( "Warning: REDIS_HOST is set but Redis cache initialization failed: " & exception.message );
+			return "";
+		}
 	}
 
 }

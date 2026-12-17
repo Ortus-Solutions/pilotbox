@@ -29,6 +29,13 @@ PilotBox reads configuration from environment variables (or `.env` in local Comm
 | `COOLDOWN_MINUTES` | Cooldown window in minutes after a rebalance | `60` | `60` |
 | `SCHEDULE_INTERVAL_SECONDS` | Scheduler interval in seconds (`scheduled`/`both` modes) | `15` | `15` |
 | `COLDBOX_REINIT_PASSWORD` | Password required for `?fwreinit=true` | `""` | secret |
+| `PILOTBOX_UI_USER` | Optional Basic Auth username for `/main/cooldowns` (`cbsecurity`) | `admin` | `admin` |
+| `PILOTBOX_UI_PASSWORD` | Optional Basic Auth password (enables `cbsecurity` UI firewall when set) | `""` | secret |
+| `REDIS_HOST` | Optional Redis host (enables Redis cooldowns when set) | `""` | `redis` |
+| `REDIS_PORT` | Redis server port | `6379` | `6379` |
+| `REDIS_PASSWORD` | Optional Redis password | `""` | secret |
+| `REDIS_DATABASE` | Redis database index | `0` | `0` |
+| `REDIS_USE_SSL` | Enable TLS for Redis | `false` | `true` or `false` |
 
 ## Example `.env` (API Mode)
 

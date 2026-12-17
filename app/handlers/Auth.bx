@@ -1,0 +1,37 @@
+/**
+ * Lightweight session login handler backed by cbauth + BasicAuthUserService@cbsecurity.
+ */
+class extends="coldbox.system.EventHandler" {
+
+	property name="authService" inject="authenticationService@cbauth";
+	property name="flash" inject="coldbox:flash";
+
+	function login( event, rc, prc ) {
+		if ( variables.authService.isLoggedIn() ) {
+			relocate( uri = "/main/cooldowns" );
+			return;
+		}
+
+		prc.errorMessage = variables.flash.get( "authError", "" );
+		event.setView( "auth/login" );
+	}
+
+	function authenticate( event, rc, prc ) {
+		var username = trim( rc.username ?: "" );
+		var password = rc.password ?: "";
+
+		try {
+			variables.authService.authenticate( username, password );
+			relocate( uri = "/main/cooldowns" );
+		} catch ( any exception ) {
+			variables.flash.put( "authError", "Invalid username or password." );
+			relocate( uri = "/login" );
+		}
+	}
+
+	function logout( event, rc, prc ) {
+		variables.authService.logout();
+		relocate( uri = "/login" );
+	}
+
+}

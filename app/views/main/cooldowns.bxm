@@ -13,6 +13,11 @@
 			<a class="btn btn-outline-dark" href="#event.buildLink( 'main.index' )#">
 				<i class="bi bi-arrow-left" aria-hidden="true"></i> Home
 			</a>
+			<bx:if len( trim( getSetting( "PILOTBOX_UI_PASSWORD", "" ) ) )>
+				<a class="btn btn-outline-danger" href="#event.buildLink( 'logout' )#">
+					Sign out
+				</a>
+			</bx:if>
 		</div>
 	</div>
 

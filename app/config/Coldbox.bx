@@ -74,7 +74,14 @@ class {
 			COOLDOWN_FILE_PATH = getSystemSetting( "COOLDOWN_FILE_PATH", expandPath( "./rebalance_cooldowns.json" ) ),
 			REBALANCE_DRY_RUN = getSystemSetting( "REBALANCE_DRY_RUN", false ),
 			COOLDOWN_MINUTES = val( getSystemSetting( "COOLDOWN_MINUTES", 60 ) ),
-			SCHEDULE_INTERVAL_SECONDS = val( getSystemSetting( "SCHEDULE_INTERVAL_SECONDS", 15 ) )
+			SCHEDULE_INTERVAL_SECONDS = val( getSystemSetting( "SCHEDULE_INTERVAL_SECONDS", 15 ) ),
+			REDIS_HOST = getSystemSetting( "REDIS_HOST", "" ),
+			REDIS_PORT = val( getSystemSetting( "REDIS_PORT", 6379 ) ),
+			REDIS_PASSWORD = getSystemSetting( "REDIS_PASSWORD", "" ),
+			REDIS_DATABASE = val( getSystemSetting( "REDIS_DATABASE", 0 ) ),
+			REDIS_USE_SSL = getSystemSetting( "REDIS_USE_SSL", false ),
+			PILOTBOX_UI_USER = getSystemSetting( "PILOTBOX_UI_USER", "admin" ),
+			PILOTBOX_UI_PASSWORD = getSystemSetting( "PILOTBOX_UI_PASSWORD", "" )
 		}
 
 		/**
@@ -157,7 +164,56 @@ class {
 		 *
 		 * }
 		 */
-		variables.moduleSettings = {}
+		var uiUser = trim( getSystemSetting( "PILOTBOX_UI_USER", "admin" ) );
+		var uiPassword = trim( getSystemSetting( "PILOTBOX_UI_PASSWORD", "" ) );
+		var uiUsers = {};
+		var securityRules = [];
+
+		if ( len( uiPassword ) ) {
+			uiUsers[ uiUser ] = {
+				roles       : "admin",
+				permissions : "cooldowns:read",
+				password    : uiPassword
+			};
+			securityRules.append( {
+				match      : "event",
+				secureList : "^main\.cooldowns",
+				redirect   : "/login"
+			} );
+		}
+
+		variables.moduleSettings = {
+			cbauth : {
+				userServiceClass : "BasicAuthUserService@cbsecurity"
+			},
+			cbsecurity : {
+				authentication : {
+					provider    : "authenticationService@cbauth",
+					userService : "BasicAuthUserService@cbsecurity"
+				},
+				basicAuth : {
+					users : uiUsers
+				},
+				csrf : {
+					enableAutoVerifier : false,
+					enableEndpoint     : false
+				},
+				firewall : {
+					autoLoadFirewall            : true,
+					validator                   : "CBAuthValidator@cbsecurity",
+					handlerAnnotationSecurity   : true,
+					invalidAuthenticationEvent  : "login",
+					defaultAuthenticationAction : "redirect",
+					invalidAuthorizationEvent   : "login",
+					defaultAuthorizationAction  : "redirect",
+					logs                        : { enabled : false },
+					rules                       : securityRules
+				},
+				securityHeaders : {
+					enabled : true
+				}
+			}
+		}
 
 		/**
 		 * --------------------------------------------------------------------------

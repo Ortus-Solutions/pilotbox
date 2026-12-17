@@ -65,7 +65,6 @@ jobs:
             BUILD_VERSION="${PACKAGE_VERSION}+${GITHUB_RUN_NUMBER}"
           fi
           box package set version="${BUILD_VERSION}"
-          cd packages/pilotbox && box package set version="${BUILD_VERSION}"
 
       - name: Install Production Dependencies
         run: box install --production
@@ -91,9 +90,7 @@ jobs:
 
       - name: Publish to ForgeBox
         if: ${{ steps.forgebox_configured.outputs.is_set == 'true' }}
-        run: |
-          box forgebox publish
-          cd packages/pilotbox && box forgebox publish
+        run: box forgebox publish
 
       - name: Create GitHub Release
         if: env.SNAPSHOT == 'false'
@@ -131,8 +128,6 @@ jobs:
       - name: Bump Version
         run: |
           box bump --patch --!TagVersion
-          NEW_VERSION=$(jq -r '.version' box.json)
-          cd packages/pilotbox && box package set version="${NEW_VERSION}"
           git pull
 
       - name: Commit Version Bump
@@ -141,6 +136,4 @@ jobs:
           author_name: GitHub Actions
           author_email: info@ortussolutions.com
           message: "chore: version bump"
-          add: |
-            box.json
-            packages/pilotbox/box.json
+          add: box.json

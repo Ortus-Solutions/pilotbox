@@ -4,15 +4,14 @@ This guide covers everything needed to validate, test locally with Docker Compos
 
 ## 1. Syntax & Test Suite Validation
 
-1. **BoxLang syntax check** across app, tests, and module package:
+1. **BoxLang syntax check** across app and tests:
    ```bash
    boxlang check --source app --quiet
    boxlang check --source tests/specs --quiet
-   boxlang check --source packages/pilotbox --quiet
    ```
 2. **Code formatting check**:
    ```bash
-   boxlang format --check --source app/,tests/specs/,packages/pilotbox/
+   boxlang format --check --source app/,tests/specs/
    ```
 3. **Run the TestBox suite** (via MiniServer or CommandBox):
    ```bash
@@ -59,19 +58,15 @@ docker compose -f docker-compose.test.yml up -d
    docker compose -f docker-compose.test.yml down
    ```
 
-## 3. Publishing the ColdBox Module (`box install cbpilotbox`)
+## 3. Publishing the Package (`box install pilotbox`)
 
-The publishable ColdBox module lives in `packages/pilotbox/`:
-
-1. Update `version` in `packages/pilotbox/box.json` and `packages/pilotbox/ModuleConfig.bx`.
-2. Ensure `packages/pilotbox/README.md` reflects current `moduleSettings.pilotbox` keys.
-3. Package and publish to ForgeBox:
+1. Update `version` in `box.json`.
+2. Package and publish to ForgeBox:
    ```bash
-   cd packages/pilotbox
    box forgebox login
    box publish
    ```
-4. Test installing into a fresh ColdBox app:
+3. Test installing into a fresh directory:
    ```bash
-   box install cbpilotbox
+   box install pilotbox
    ```

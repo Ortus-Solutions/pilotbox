@@ -72,6 +72,20 @@ class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
 				var result = variables.cooldownStore.getCooldowns();
 				expect( result ).notToHaveKey( "test-service" );
 			});
+
+			it( "disables Redis by default when REDIS_HOST is empty and uses CacheBox when REDIS_HOST is set", function() {
+				expect( variables.cooldownStore.isRedisEnabled() ).toBeFalse();
+
+				variables.cooldownStore.setRedisHost( "127.0.0.1" );
+				expect( variables.cooldownStore.isRedisEnabled() ).toBeTrue();
+
+				variables.cooldownStore.recordRebalance( "redis-service" );
+				var result = variables.cooldownStore.getCooldowns();
+				expect( result ).toHaveKey( "redis-service" );
+				expect( variables.cooldownStore.canRebalance( "redis-service", [] ) ).toBeFalse();
+
+				variables.cooldownStore.setRedisHost( "" );
+			});
 		});
 	}
 }

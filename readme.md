@@ -41,16 +41,6 @@ Verify the server is running:
 curl http://localhost:8080/healthcheck
 ```
 
-### Use as a ColdBox Module (`cbpilotbox`)
-
-To embed PilotBox inside an existing ColdBox application:
-
-```bash
-box install cbpilotbox
-```
-
-See [packages/pilotbox/README.md](packages/pilotbox/README.md) for module configuration.
-
 ---
 
 ## Architecture
@@ -115,6 +105,8 @@ Copy `.env.example` to `.env` for local development. Never commit `.env` or real
 | `COOLDOWN_MINUTES` | Cooldown window in minutes | `60` |
 | `SCHEDULE_INTERVAL_SECONDS` | Scheduler interval in seconds | `15` |
 | `COLDBOX_REINIT_PASSWORD` | Password for `?fwreinit=true` | secret |
+| `PILOTBOX_UI_USER` / `PILOTBOX_UI_PASSWORD` | Optional Basic Auth for `/main/cooldowns` (`cbsecurity`) | `admin` / secret |
+| `REDIS_HOST` / `REDIS_PORT` | Optional Redis host/port (enabled when `REDIS_HOST` is set) | `127.0.0.1` / `6379` |
 
 Restart or reinitialize ColdBox after changing `.env`:
 
@@ -141,7 +133,6 @@ Run the syntax check and TestBox suite:
 ```bash
 boxlang check --source app --quiet
 boxlang check --source tests/specs --quiet
-boxlang check --source packages/pilotbox --quiet
 box install
 box testbox run
 ```

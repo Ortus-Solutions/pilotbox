@@ -32,6 +32,7 @@
         "site/**",
         "docs/**",
         "packages/**",
+        "node_modules/**",
         "resources/docker/test-stack/**",
         "build/**",
         ".tmp/**",
@@ -41,7 +42,8 @@
     ],
     "dependencies":{
         "coldbox":"^8.0.0",
-        "bx-esapi":"^1.11.0"
+        "bx-esapi":"^1.11.0",
+        "cbsecurity":"^3.10.0+17"
     },
     "devDependencies":{
         "testbox":"7",
@@ -59,10 +61,13 @@
         "testbox":"lib/testbox/",
         "route-visualizer":"lib/modules/route-visualizer/",
         "bx-esapi":"boxlang_modules/bx-esapi/",
-        "bx-lens":"boxlang_modules/bx-lens/"
+        "bx-lens":"boxlang_modules/bx-lens/",
+        "cbsecurity":"lib/modules/cbsecurity/",
+        "bx-docbox":"bx-docbox/"
     },
     "scripts":{
-        "check":"!bx check --source app --source tests/specs --source packages/pilotbox",
+        "check":"!bx check --source app --source tests/specs",
+        "test:security":"!box testbox run bundles=tests.specs.security.LiveSecuritySpec",
         "format":"!boxlang format --source ./ --excludes .boxlang,.engine,lib,boxlang_modules,tests/results",
         "format:check":"!boxlang format --check --source ./ --excludes .boxlang,.engine,lib,boxlang_modules,tests/results",
         "docs:build":"!bxSites coldbox --appRoot=app && !bxSites docbox --mappings:models=app/models --projectTitle=\"PilotBox API\" --pagePathPrefix=api/docbox --tags=api,docbox && !bxSites build",

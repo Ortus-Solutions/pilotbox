@@ -1,0 +1,546 @@
+/**
+ * Live HTTP/HTTPS OWASP & Known-Attack Security Test Suite
+ * Targets http://localhost:8080 and https://localhost:8081.
+ *
+ * Targets can be overridden via environment variables / system settings:
+ * - SECURITY_TEST_HTTP_URL          (default: http://localhost:8080)
+ * - SECURITY_TEST_HTTPS_URL         (default: https://localhost:8081)
+ * - SECURITY_TEST_ALLOW_SELF_SIGNED (default: true)
+ */
+class extends="testbox.system.BaseSpec" labels="security,owasp" {
+
+	function beforeAll() {
+		initConfig();
+		variables.httpClient = buildHttpClient( allowSelfSigned = variables.allowSelfSigned );
+	}
+
+	private function initConfig() {
+		if ( structKeyExists( variables, "configInitialized" ) && variables.configInitialized ) {
+			return;
+		}
+		variables.httpBaseUrl = trim( getSystemSetting( "SECURITY_TEST_HTTP_URL", "http://localhost:8080" ) );
+		variables.httpsBaseUrl = trim( getSystemSetting( "SECURITY_TEST_HTTPS_URL", "https://localhost:8081" ) );
+		variables.allowSelfSigned = lcase( trim( getSystemSetting( "SECURITY_TEST_ALLOW_SELF_SIGNED", "true" ) ) ) == "true";
+		variables.apiToken = trim( getSystemSetting( "REBALANCE_API_TOKEN", "" ) );
+		variables.grafanaToken = trim( getSystemSetting( "GRAFANA_WEBHOOK_TOKEN", "" ) );
+		variables.uiPassword = trim( getSystemSetting( "PILOTBOX_UI_PASSWORD", "" ) );
+
+		variables.targets = [
+			{ name: "HTTP (8080)", baseUrl: variables.httpBaseUrl, isHttps: false },
+			{ name: "HTTPS (8081)", baseUrl: variables.httpsBaseUrl, isHttps: true }
+		];
+		variables.configInitialized = true;
+	}
+
+	function run() {
+		initConfig();
+		describe( "Live OWASP & Security Test Suite", function() {
+
+			describe( "OWASP A02: Transport & TLS", function() {
+				it( "serves the healthcheck endpoint over HTTP on localhost:8080", function() {
+					var res = sendRequest( "GET", variables.httpBaseUrl & "/healthcheck" );
+					expect( res.error ).toBe( "", "HTTP request failed: " & res.error );
+					expect( [ 200, 301, 302, 307, 308 ] ).toInclude( res.statusCode );
+				} );
+
+				it( "completes a TLSv1.2/TLSv1.3 handshake and serves healthcheck over HTTPS on localhost:8081", function() {
+					var res = sendRequest( "GET", variables.httpsBaseUrl & "/healthcheck" );
+					expect( res.error ).toBe( "", "HTTPS/TLS request failed: " & res.error );
+					expect( res.statusCode ).toBe( 200 );
+					expect( [ "TLSv1.2", "TLSv1.3" ] ).toInclude(
+						res.tlsProtocol,
+						"Expected TLSv1.2 or TLSv1.3, got: " & res.tlsProtocol
+					);
+				} );
+			} );
+
+			for ( var target in variables.targets ) {
+				registerTargetSpecs( target );
+			}
+
+		} );
+	}
+
+	private function registerTargetSpecs( required struct target ) {
+		var targetName = arguments.target.name;
+		var baseUrl = arguments.target.baseUrl;
+		var isHttps = arguments.target.isHttps;
+
+		describe( "Target: " & targetName & " (" & baseUrl & ")", function() {
+
+			describe( "OWASP A01: Broken Access Control", function() {
+				it( "rejects unauthenticated API requests with 401", function() {
+					expect( requireReachable( "GET", baseUrl & "/api/rebalance/cooldowns" ).statusCode ).toBe( 401 );
+					expect(
+						requireReachable(
+							"POST",
+							baseUrl & "/api/rebalance",
+							{ "Content-Type": "application/json" },
+							'{"instance":"test-node"}'
+						).statusCode
+					).toBe( 401 );
+					expect(
+						requireReachable(
+							"POST",
+							baseUrl & "/api/rebalance/check",
+							{ "Content-Type": "application/json" },
+							'{}'
+						).statusCode
+					).toBe( 401 );
+					expect(
+						requireReachable(
+							"POST",
+							baseUrl & "/api/rebalance/grafana",
+							{ "Content-Type": "application/json" },
+							'{"alerts":[]}'
+						).statusCode
+					).toBe( 401 );
+				} );
+
+				it( "prevents proxy header (X-Original-URL / X-Rewrite-URL / X-Forwarded-For) auth bypass", function() {
+					var res = requireReachable(
+						"GET",
+						baseUrl & "/healthcheck",
+						{
+							"X-Original-URL": "/api/rebalance/cooldowns",
+							"X-Rewrite-URL": "/api/rebalance/cooldowns",
+							"X-Forwarded-For": "127.0.0.1"
+						}
+					);
+					expect( res.body ).notToInclude( '"data":[' );
+
+					var apiBypass = requireReachable(
+						"GET",
+						baseUrl & "/api/rebalance/cooldowns",
+						{
+							"X-Original-URL": "/healthcheck",
+							"X-Forwarded-For": "127.0.0.1"
+						}
+					);
+					expect( apiBypass.statusCode ).toBe( 401 );
+				} );
+
+				it( "prevents HTTP method override / verb tampering auth bypass", function() {
+					var res = requireReachable(
+						"GET",
+						baseUrl & "/api/rebalance",
+						{
+							"X-HTTP-Method-Override": "POST",
+							"X-Method-Override": "POST"
+						}
+					);
+					expect( [ 401, 404, 405 ] ).toInclude( res.statusCode );
+				} );
+
+				it( "prevents ColdBox event parameter override from bypassing route/auth", function() {
+					var res = requireReachable( "GET", baseUrl & "/healthcheck?event=api.cooldowns" );
+					expect( res.body ).notToInclude( '"remainingMinutes"' );
+				} );
+
+				it( "prevents open redirects via next/returnUrl parameters", function() {
+					var res = requireReachable( "GET", baseUrl & "/login?next=https://evil.example&returnUrl=//evil.example" );
+					var location = lcase( getHeader( res, "Location" ) );
+					expect( location ).notToInclude( "evil.example" );
+				} );
+
+				it( "does not allow arbitrary CORS origins with credentials", function() {
+					var res = requireReachable(
+						"GET",
+						baseUrl & "/healthcheck",
+						{ "Origin": "https://evil.example" }
+					);
+					var acao = getHeader( res, "Access-Control-Allow-Origin" );
+					var acac = lcase( getHeader( res, "Access-Control-Allow-Credentials" ) );
+					expect( acao ).notToBe( "https://evil.example" );
+					if ( acao == "*" ) {
+						expect( acac ).notToBe( "true" );
+					}
+				} );
+
+				it( "protects /cooldowns UI when PILOTBOX_UI_PASSWORD is configured", function() {
+					var res = requireReachable( "GET", baseUrl & "/cooldowns" );
+					if ( len( variables.uiPassword ) ) {
+						expect( [ 302, 401, 403 ] ).toInclude( res.statusCode );
+						if ( res.statusCode == 302 ) {
+							expect( getHeader( res, "Location" ) ).toInclude( "/login" );
+						}
+					} else {
+						expect( res.statusCode ).toBe( 200 );
+					}
+				} );
+			} );
+
+			describe( "OWASP A02: Cryptographic & Cookie Failures", function() {
+				it( "sets HttpOnly and SameSite attributes on session cookies", function() {
+					var res = requireReachable( "GET", baseUrl & "/login" );
+					var setCookies = getHeaders( res, "Set-Cookie" );
+					if ( arrayLen( setCookies ) > 0 ) {
+						for ( var setCookieHeader in setCookies ) {
+							var lowerCookie = lcase( toString( setCookieHeader ) );
+							expect( lowerCookie ).toInclude( "httponly", "Missing HttpOnly on cookie: " & setCookieHeader );
+							expect( lowerCookie ).toInclude( "samesite=", "Missing SameSite on cookie: " & setCookieHeader );
+							if ( isHttps ) {
+								expect( lowerCookie ).toInclude( "secure", "Missing Secure flag on HTTPS cookie: " & setCookieHeader );
+							}
+						}
+					}
+				} );
+
+				it( "sets Strict-Transport-Security on HTTPS responses", function() {
+					if ( isHttps ) {
+						var res = requireReachable( "GET", baseUrl & "/healthcheck" );
+						expect( getHeader( res, "Strict-Transport-Security" ) ).toInclude( "max-age=" );
+					}
+				} );
+			} );
+
+			describe( "OWASP A03: Injection (XSS, CRLF, Host Header, Template)", function() {
+				it( "encodes XSS reflection probes in login error/form responses", function() {
+					var xssProbe = '"><script>alert(1)</script>';
+					var res = requireReachable(
+						"GET",
+						baseUrl & "/login?username=" & encodeForURL( xssProbe )
+					);
+					expect( res.body ).notToInclude( "<script>alert(1)</script>" );
+				} );
+
+				it( "prevents CRLF / HTTP response splitting via headers and query params", function() {
+					var res = requireReachable(
+						"GET",
+						baseUrl & "/healthcheck?q=test%0d%0aX-Injected-Header:%20true",
+						{ "X-Forwarded-For": "127.0.0.1" }
+					);
+					expect( getHeader( res, "X-Injected-Header" ) ).toBe( "" );
+				} );
+
+				it( "prevents Host header injection in redirects and links", function() {
+					var res = requireReachable(
+						"GET",
+						baseUrl & "/",
+						{ "Host": "evil.example" }
+					);
+					expect( lcase( getHeader( res, "Location" ) ) ).notToInclude( "evil.example" );
+					expect( lcase( res.body ) ).notToInclude( "https://evil.example" );
+					expect( lcase( res.body ) ).notToInclude( "http://evil.example" );
+				} );
+
+				it( "does not evaluate template/expression injection probes", function() {
+					var res = requireReachable(
+						"GET",
+						baseUrl & "/login?probe=" & encodeForURL( "{{7*7}}#7*7#" )
+					);
+					expect( res.body ).notToInclude( ">49<" );
+				} );
+			} );
+
+			describe( "OWASP A05: Security Misconfiguration & Sensitive Exposure", function() {
+				it( "sets core security headers on /healthcheck", function() {
+					var res = requireReachable( "GET", baseUrl & "/healthcheck" );
+					expect( getHeader( res, "X-Content-Type-Options" ) ).toBe( "nosniff" );
+					expect( [ "DENY", "SAMEORIGIN" ] ).toInclude( ucase( getHeader( res, "X-Frame-Options" ) ) );
+					expect( len( getHeader( res, "Referrer-Policy" ) ) ).toBeGT( 0 );
+				} );
+
+				it( "does not leak server technology or version headers", function() {
+					var res = requireReachable( "GET", baseUrl & "/healthcheck" );
+					expect( getHeader( res, "X-Powered-By" ) ).toBe( "" );
+					var serverHeader = lcase( getHeader( res, "Server" ) );
+					expect( serverHeader ).notToInclude( "boxlang" );
+					expect( serverHeader ).notToInclude( "undertow" );
+					expect( serverHeader ).notToInclude( "lucee" );
+				} );
+
+				it( "does not expose debug profilers (BxLens) in HTTP responses", function() {
+					var res = requireReachable( "GET", baseUrl & "/healthcheck" );
+					expect( getHeader( res, "X-BxLens-Id" ) ).toBe( "", "BxLens profiler header X-BxLens-Id is exposed" );
+					expect( res.body ).notToInclude( "<!-- BxLens -->", "BxLens debug toolbar HTML is exposed" );
+				} );
+
+				it( "does not enable HTTP TRACE method", function() {
+					var res = requireReachable( "TRACE", baseUrl & "/healthcheck" );
+					expect( res.statusCode ).notToBe( 200 );
+				} );
+
+				it( "does not leak stack traces or internal paths on invalid routes", function() {
+					var res = requireReachable( "GET", baseUrl & "/nonexistent-security-probe-" & createUUID() );
+					expect( res.statusCode ).notToBe( 200 );
+					expect( res.body ).notToInclude( "StackTrace" );
+					expect( res.body ).notToInclude( "/home/" );
+				} );
+
+				var sensitivePaths = [
+					"/.env",
+					"/.env.example",
+					"/box.json",
+					"/server.json",
+					"/Dockerfile",
+					"/runtime/.boxlang.json",
+					"/.git/HEAD",
+					"/app/Application.bx",
+					"/app/config/Coldbox.bx",
+					"/app/handlers/Api.bx",
+					"/..%2f.env",
+					"/app/../.env"
+				];
+
+				for ( var path in sensitivePaths ) {
+					registerSensitivePathSpec( baseUrl, path );
+				}
+			} );
+
+			describe( "OWASP A06: Exposed Admin & Debug Surfaces", function() {
+				var adminPaths = [
+					"/~bxlens/index.bxm",
+					"/cfide/administrator/",
+					"/lucee/admin/server.cfm",
+					"/actuator/env",
+					"/swagger-ui.html"
+				];
+
+				for ( var adminPath in adminPaths ) {
+					registerSensitivePathSpec( baseUrl, adminPath );
+				}
+			} );
+
+			describe( "OWASP A07: Identification & Authentication Failures", function() {
+				it( "rejects invalid, empty, and alg=none Bearer/API-Key/Grafana tokens with 401", function() {
+					var badTokens = [
+						"",
+						"null",
+						"undefined",
+						"eyJhbGciOiJub25lIn0.eyJzdWIiOiJhZG1pbiJ9.",
+						"invalid-security-test-token-" & createUUID()
+					];
+
+					for ( var token in badTokens ) {
+						var resApi = requireReachable(
+							"GET",
+							baseUrl & "/api/rebalance/cooldowns",
+							{ "Authorization": "Bearer " & token }
+						);
+						expect( resApi.statusCode ).toBe( 401 );
+
+						var resKey = requireReachable(
+							"GET",
+							baseUrl & "/api/rebalance/cooldowns",
+							{ "X-API-Key": token }
+						);
+						expect( resKey.statusCode ).toBe( 401 );
+
+						var resGrafana = requireReachable(
+							"POST",
+							baseUrl & "/api/rebalance/grafana",
+							{
+								"Content-Type": "application/json",
+								"X-Grafana-Token": token
+							},
+							'{"alerts":[]}'
+						);
+						expect( resGrafana.statusCode ).toBe( 401 );
+					}
+				} );
+
+				it( "rejects invalid login credentials without granting access", function() {
+					var res = requireReachable(
+						"POST",
+						baseUrl & "/login",
+						{ "Content-Type": "application/x-www-form-urlencoded" },
+						"username=nonexistent_user&password=wrong_password_123"
+					);
+					expect( [ 302, 401, 403 ] ).toInclude( res.statusCode );
+					if ( res.statusCode == 302 ) {
+						expect( getHeader( res, "Location" ) ).toInclude( "/login" );
+					}
+				} );
+
+				it( "includes CSRF protection token on the /login form", function() {
+					var res = requireReachable( "GET", baseUrl & "/login" );
+					var hasCsrfToken = findNoCase( "csrf", res.body ) > 0 || findNoCase( "_token", res.body ) > 0;
+					expect( hasCsrfToken ).toBeTrue( "Login form does not include a CSRF token field" );
+				} );
+
+				if ( len( variables.apiToken ) ) {
+					it( "accepts valid REBALANCE_API_TOKEN on GET /api/rebalance/cooldowns", function() {
+						var res = requireReachable(
+							"GET",
+							baseUrl & "/api/rebalance/cooldowns",
+							{ "Authorization": "Bearer " & variables.apiToken }
+						);
+						expect( res.statusCode ).toBe( 200 );
+					} );
+				}
+			} );
+
+			describe( "OWASP A08 & A10: Content-Type Integrity & SSRF Guards", function() {
+				it( "rejects unauthenticated XML/text payloads without 500 error (XXE / Content-Type confusion)", function() {
+					var xmlProbe = '<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY test "xxe">]><root>&test;</root>';
+					var res = requireReachable(
+						"POST",
+						baseUrl & "/api/rebalance",
+						{ "Content-Type": "application/xml" },
+						xmlProbe
+					);
+					expect( res.statusCode ).toBe( 401 );
+				} );
+
+				it( "rejects unauthenticated SSRF metadata-like node parameters with 401", function() {
+					var res = requireReachable(
+						"POST",
+						baseUrl & "/api/rebalance",
+						{ "Content-Type": "application/json" },
+						'{"instance":"http://169.254.169.254/latest/meta-data/"}'
+					);
+					expect( res.statusCode ).toBe( 401 );
+				} );
+
+				if ( len( variables.apiToken ) ) {
+					it( "handles malformed JSON on POST /api/rebalance without 500 error", function() {
+						var res = requireReachable(
+							"POST",
+							baseUrl & "/api/rebalance",
+							{
+								"Authorization": "Bearer " & variables.apiToken,
+								"Content-Type": "application/json"
+							},
+							"{invalid-json"
+						);
+						expect( res.statusCode ).toBeLT( 500 );
+					} );
+				}
+			} );
+
+		} );
+	}
+
+	private function registerSensitivePathSpec( required string baseUrl, required string path ) {
+		var targetUrl = arguments.baseUrl & arguments.path;
+		it( "blocks access to sensitive/admin path " & arguments.path, function() {
+			var res = requireReachable( "GET", targetUrl );
+			expect( res.statusCode ).notToBe( 200, "Sensitive path returned HTTP 200: " & targetUrl );
+			expect( res.statusCode ).toBeLT( 500, "Sensitive path triggered 500 error: " & targetUrl );
+		} );
+	}
+
+	private struct function requireReachable(
+		required string method,
+		required string url,
+		struct headers = {},
+		string body = ""
+	) {
+		var res = sendRequest( argumentCollection = arguments );
+		expect( res.error ).toBe( "", "Request to " & arguments.url & " failed: " & res.error );
+		return res;
+	}
+
+	private any function buildHttpClient( boolean allowSelfSigned = true ) {
+		var HttpClient = createObject( "java", "java.net.http.HttpClient" );
+		var Redirect = createObject( "java", "java.net.http.HttpClient$Redirect" );
+		var Duration = createObject( "java", "java.time.Duration" );
+
+		var builder = HttpClient.newBuilder()
+			.followRedirects( Redirect.NEVER )
+			.connectTimeout( Duration.ofSeconds( 5 ) );
+
+		if ( arguments.allowSelfSigned ) {
+			var trustManager = createDynamicProxy(
+				this,
+				[ "javax.net.ssl.X509TrustManager" ]
+			);
+			var SSLContext = createObject( "java", "javax.net.ssl.SSLContext" );
+			var sslContext = SSLContext.getInstance( "TLS" );
+			sslContext.init( javacast( "null", "" ), [ trustManager ], createObject( "java", "java.security.SecureRandom" ).init() );
+			builder.sslContext( sslContext );
+		}
+
+		return builder.build();
+	}
+
+	function getAcceptedIssuers() {
+		return createObject( "java", "java.lang.reflect.Array" ).newInstance(
+			createObject( "java", "java.security.cert.X509Certificate" ).getClass(),
+			0
+		);
+	}
+
+	function checkClientTrusted( certs, authType ) {
+	}
+
+	function checkServerTrusted( certs, authType ) {
+	}
+
+	private struct function sendRequest(
+		required string method,
+		required string url,
+		struct headers = {},
+		string body = ""
+	) {
+		var HttpRequest = createObject( "java", "java.net.http.HttpRequest" );
+		var BodyPublishers = createObject( "java", "java.net.http.HttpRequest$BodyPublishers" );
+		var BodyHandlers = createObject( "java", "java.net.http.HttpResponse$BodyHandlers" );
+		var URI = createObject( "java", "java.net.URI" );
+		var Duration = createObject( "java", "java.time.Duration" );
+
+		try {
+			var reqBuilder = HttpRequest.newBuilder()
+				.uri( URI.create( arguments.url ) )
+				.timeout( Duration.ofSeconds( 10 ) );
+
+			for ( var headerName in arguments.headers ) {
+				reqBuilder.header( headerName, arguments.headers[ headerName ] );
+			}
+
+			if ( len( arguments.body ) ) {
+				reqBuilder.method( ucase( arguments.method ), BodyPublishers.ofString( arguments.body ) );
+			} else {
+				reqBuilder.method( ucase( arguments.method ), BodyPublishers.noBody() );
+			}
+
+			var response = variables.httpClient.send( reqBuilder.build(), BodyHandlers.ofString() );
+			var responseHeaders = {};
+			var headerMap = response.headers().map();
+			for ( var key in headerMap.keySet() ) {
+				responseHeaders[ lcase( key ) ] = headerMap.get( key );
+			}
+
+			var tlsProtocol = "";
+			var sslOpt = response.sslSession();
+			if ( sslOpt.isPresent() ) {
+				tlsProtocol = sslOpt.get().getProtocol();
+			}
+
+			return {
+				statusCode: response.statusCode(),
+				headers: responseHeaders,
+				body: response.body() ?: "",
+				tlsProtocol: tlsProtocol,
+				error: ""
+			};
+		} catch ( any e ) {
+			return {
+				statusCode: 0,
+				headers: {},
+				body: "",
+				tlsProtocol: "",
+				error: e.message & ( len( e.detail ?: "" ) ? " - " & e.detail : "" )
+			};
+		}
+	}
+
+	private string function getHeader( required struct res, required string name ) {
+		var key = lcase( arguments.name );
+		if ( !arguments.res.headers.keyExists( key ) ) {
+			return "";
+		}
+		var vals = arguments.res.headers[ key ];
+		return arrayLen( vals ) ? vals[ 1 ] : "";
+	}
+
+	private array function getHeaders( required struct res, required string name ) {
+		var key = lcase( arguments.name );
+		if ( !arguments.res.headers.keyExists( key ) ) {
+			return [];
+		}
+		return arguments.res.headers[ key ];
+	}
+
+}

@@ -40,7 +40,6 @@ jobs:
         run: |
           boxlang check --source app --quiet
           boxlang check --source tests/specs --quiet
-          boxlang check --source packages/pilotbox --quiet
 
       # Install all dependencies (including devDependencies so testbox installs to lib/testbox/)
       - name: Install CFML & BoxLang Dependencies

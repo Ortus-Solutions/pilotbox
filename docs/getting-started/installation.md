@@ -51,17 +51,7 @@ Or use the included `docker-compose.yml`:
 docker compose up -d
 ```
 
-## Option 3: As a ColdBox Module (`cbpilotbox`)
-
-If you want to embed PilotBox inside an existing ColdBox application, install the module package:
-
-```bash
-box install cbpilotbox
-```
-
-Configure `moduleSettings.pilotbox` in `config/Coldbox.bx` and access the module routes under `/pilotbox/*` (for example `/pilotbox/healthcheck` and `/pilotbox/api/rebalance/grafana`).
-
-## Option 4: From Source (Development)
+## Option 3: From Source (Development)
 
 ```bash
 git clone https://github.com/ortus-solutions/pilotbox.git

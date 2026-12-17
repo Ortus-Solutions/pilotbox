@@ -171,12 +171,6 @@ docker stack deploy -c docker-compose.swarm.yml pilotbox
 
 ---
 
-## 5. Embedded ColdBox Module (`cbpilotbox`)
+## 5. Multi-Replica Docker Swarm with Optional Redis
 
-If you already run a ColdBox application and want to mount PilotBox routes under `/pilotbox/*`:
-
-```bash
-box install cbpilotbox
-```
-
-Configure `moduleSettings.pilotbox` in `config/Coldbox.bx` with your Prometheus, Portainer, and token settings.
+When scaling beyond a single replica or sharing cooldowns across nodes, set `REDIS_HOST` (and optionally `REDIS_PASSWORD`, `REDIS_PORT`, `REDIS_DATABASE`, `REDIS_USE_SSL`). PilotBox only initializes Redis when `REDIS_HOST` is present; otherwise it uses in-memory CacheBox stores and the JSON cooldown file.

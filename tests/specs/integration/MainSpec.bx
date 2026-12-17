@@ -43,6 +43,12 @@ class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
 			} );
 
 			it( "can render the cooldowns dashboard", () => {
+				var uiPassword = trim( getSystemSetting( "PILOTBOX_UI_PASSWORD", "" ) );
+				if ( len( uiPassword ) ) {
+					getWireBox()
+						.getInstance( "authenticationService@cbauth" )
+						.authenticate( getSystemSetting( "PILOTBOX_UI_USER", "admin" ), uiPassword );
+				}
 				var event = execute( event = "main.cooldowns", renderResults = true );
 				expect( event.getValue( name = "cooldowns", private = true ) ).toBeArray();
 				expect( event.getRenderedContent() ).toInclude( "Rebalance cooldowns" );
