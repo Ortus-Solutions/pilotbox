@@ -24,13 +24,13 @@ PilotBox reads configuration from environment variables (or `.env` in local Comm
 | `REBALANCE_API_TOKEN` | Bearer / `X-API-Key` token for standard API routes | `""` | secret |
 | `GRAFANA_WEBHOOK_TOKEN` | Token for Grafana alert webhook requests | `""` | secret |
 | `SLACK_WEBHOOK_URL` | Optional Slack incoming webhook URL | `""` | secret URL |
-| `COOLDOWN_FILE_PATH` | Path to the JSON cooldown state file | `./rebalance_cooldowns.json` | `/data/rebalance_cooldowns.json` |
+| `COOLDOWN_FILE_PATH` | Path to the JSON cooldown state file (outside `/public`) | `/app/logs/rebalance_cooldowns.json` | `/data/rebalance_cooldowns.json` |
 | `REBALANCE_DRY_RUN` | Log candidate selection without calling Portainer | `false` | `true` or `false` |
 | `COOLDOWN_MINUTES` | Cooldown window in minutes after a rebalance | `60` | `60` |
 | `SCHEDULE_INTERVAL_SECONDS` | Scheduler interval in seconds (`scheduled`/`both` modes) | `15` | `15` |
-| `COLDBOX_REINIT_PASSWORD` | Password required for `?fwreinit=true` | `""` | secret |
-| `PILOTBOX_UI_USER` | Optional Basic Auth username for `/main/cooldowns` (`cbsecurity`) | `admin` | `admin` |
-| `PILOTBOX_UI_PASSWORD` | Optional Basic Auth password (enables `cbsecurity` UI firewall when set) | `""` | secret |
+| `COLDBOX_REINIT_PASSWORD` | Password required for `?fwreinit=true` (random in `production` if unset) | `""` | secret |
+| `PILOTBOX_UI_USER` | UI login username for `/main/cooldowns` (`cbsecurity`) | `admin` | `admin` |
+| `PILOTBOX_UI_PASSWORD` | UI login password (optional in dev; `/main/cooldowns` fails closed in `production` when unset) | `""` | secret |
 | `REDIS_HOST` | Optional Redis host (enables Redis cooldowns when set) | `""` | `redis` |
 | `REDIS_PORT` | Redis server port | `6379` | `6379` |
 | `REDIS_PASSWORD` | Optional Redis password | `""` | secret |

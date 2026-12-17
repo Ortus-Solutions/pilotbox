@@ -37,7 +37,9 @@ PORTAINER_TOKEN=replace-me
 REBALANCE_API_TOKEN=replace-me
 GRAFANA_WEBHOOK_TOKEN=replace-me
 SLACK_WEBHOOK_URL=
-COOLDOWN_FILE_PATH=./rebalance_cooldowns.json
+COOLDOWN_FILE_PATH=./app/logs/rebalance_cooldowns.json
+PILOTBOX_UI_USER=admin
+PILOTBOX_UI_PASSWORD=replace-me
 ```
 
 Start the server:

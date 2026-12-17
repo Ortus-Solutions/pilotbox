@@ -83,7 +83,7 @@ curl -i -X POST \
 Status codes:
 
 - `200 OK` — Service rebalanced
-- `400 Bad Request` — Missing `instance`/`node`
+- `400 Bad Request` — Missing or invalid `instance`/`node` identifier (`^[a-zA-Z0-9._:-]+$`)
 - `401 Unauthorized` — Invalid or missing token
 - `403 Forbidden` — API mode disabled (`REBALANCE_MODE=scheduled`)
 - `409 Conflict` — No eligible service could be rebalanced
@@ -106,6 +106,7 @@ Status codes:
 
 - `200 OK` — Synchronous check completed
 - `202 Accepted` — Asynchronous check queued (`{"async": true}`)
+- `400 Bad Request` — Invalid `instance`/`node` identifier (`^[a-zA-Z0-9._:-]+$`)
 - `401 Unauthorized` / `403 Forbidden` — Auth or mode failure
 
 ---

@@ -104,8 +104,8 @@ Copy `.env.example` to `.env` for local development. Never commit `.env` or real
 | `REBALANCE_DRY_RUN` | Log candidate selection without updating Portainer | `false` |
 | `COOLDOWN_MINUTES` | Cooldown window in minutes | `60` |
 | `SCHEDULE_INTERVAL_SECONDS` | Scheduler interval in seconds | `15` |
-| `COLDBOX_REINIT_PASSWORD` | Password for `?fwreinit=true` | secret |
-| `PILOTBOX_UI_USER` / `PILOTBOX_UI_PASSWORD` | Optional Basic Auth for `/main/cooldowns` (`cbsecurity`) | `admin` / secret |
+| `COLDBOX_REINIT_PASSWORD` | Password for `?fwreinit=true` (auto-generated in `production` if unset) | secret |
+| `PILOTBOX_UI_USER` / `PILOTBOX_UI_PASSWORD` | UI auth for `/main/cooldowns` (`cbsecurity`; fails closed in `production` if unset) | `admin` / secret |
 | `REDIS_HOST` / `REDIS_PORT` | Optional Redis host/port (enabled when `REDIS_HOST` is set) | `127.0.0.1` / `6379` |
 
 Restart or reinitialize ColdBox after changing `.env`:
