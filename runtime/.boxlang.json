@@ -6,9 +6,8 @@
     "debugMode": "${env.BOXLANG_DEBUG:false}",
     "security": {
         "disallowedImports": [
-            "java\\.lang\\.(ProcessBuilder|Runtime)",
-            "java\\.io\\.(FileWriter|PrintWriter)",
-            "java\\.lang\\.reflect\\."
+            "java\\.lang\\.ProcessBuilder",
+            "java\\.io\\.FileWriter"
         ],
         "disallowedBifs": [
             "systemExecute",
