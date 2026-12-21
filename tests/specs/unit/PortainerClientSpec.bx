@@ -1,35 +1,36 @@
 class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
 
-	function beforeAll() {
+	function beforeAll(){
 		super.beforeAll();
 	}
 
-	function run() {
-		describe( "PortainerClient", function() {
-			beforeEach( function() {
+	function run(){
+		describe( "PortainerClient", function(){
+			beforeEach( function(){
 				setup();
 				variables.portainerClient = getWireBox().getInstance( "PortainerClient" );
-			});
+			} );
 
-			it( "can be created", function() {
+			it( "can be created", function(){
 				expect( variables.portainerClient ).toBeComponent();
-			});
+			} );
 
-			it( "has the configured endpoint id", function() {
+			it( "has the configured endpoint id", function(){
 				expect( variables.portainerClient.getPortainerEndpointId() ).toBe( 5 );
-			});
+			} );
 
-			it( "returns an empty string from getServiceId when Portainer is unreachable", function() {
+			it( "returns an empty string from getServiceId when Portainer is unreachable", function(){
 				variables.portainerClient.setPortainerUrl( "http://127.0.0.1:59999" );
 				expect( variables.portainerClient.getServiceId( "nonexistent" ) ).toBe( "" );
-			});
+			} );
 
-			it( "returns a controlled failure struct from updateService when Portainer is unreachable", function() {
+			it( "returns a controlled failure struct from updateService when Portainer is unreachable", function(){
 				variables.portainerClient.setPortainerUrl( "http://127.0.0.1:59999" );
 				var result = variables.portainerClient.updateService( "svc-123" );
 				expect( result.success ).toBeFalse();
 				expect( result.warnings ).toBeArray();
-			});
-		});
+			} );
+		} );
 	}
+
 }

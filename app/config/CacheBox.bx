@@ -7,9 +7,9 @@ class {
 	 * ONLY when REDIS_HOST is configured in the environment. Otherwise falls back
 	 * to in-memory ConcurrentStore regions with zero Redis dependency.
 	 */
-	function configure() {
+	function configure(){
 		var redisCacheName = configureOptionalRedisCache();
-		var useRedis = len( redisCacheName ) > 0;
+		var useRedis       = len( redisCacheName ) > 0;
 
 		variables.cacheBox = {
 			defaultCache: {
@@ -26,7 +26,7 @@ class {
 			},
 			caches: {
 				template: {
-					provider  : "coldbox.system.cache.providers.CacheBoxColdBoxProvider",
+					provider: "coldbox.system.cache.providers.CacheBoxColdBoxProvider",
 					properties: {
 						objectDefaultTimeout          : 120,
 						objectDefaultLastAccessTimeout: 30,
@@ -39,14 +39,10 @@ class {
 						objectStore                   : "ConcurrentSoftReferenceStore"
 					}
 				},
-
 				sessions: useRedis
-					? {
-						provider  : "coldbox.system.cache.providers.BoxLangColdBoxProvider",
-						properties: { cacheName: redisCacheName }
-					}
+					? { provider: "coldbox.system.cache.providers.BoxLangColdBoxProvider", properties: { cacheName: redisCacheName } }
 					: {
-						provider  : "coldbox.system.cache.providers.CacheBoxColdBoxProvider",
+						provider: "coldbox.system.cache.providers.CacheBoxColdBoxProvider",
 						properties: {
 							objectDefaultTimeout          : 60,
 							objectDefaultLastAccessTimeout: 0,
@@ -59,14 +55,10 @@ class {
 							objectStore                   : "ConcurrentStore"
 						}
 					},
-
 				rateLimit: useRedis
-					? {
-						provider  : "coldbox.system.cache.providers.BoxLangColdBoxProvider",
-						properties: { cacheName: redisCacheName }
-					}
+					? { provider: "coldbox.system.cache.providers.BoxLangColdBoxProvider", properties: { cacheName: redisCacheName } }
 					: {
-						provider  : "coldbox.system.cache.providers.CacheBoxColdBoxProvider",
+						provider: "coldbox.system.cache.providers.CacheBoxColdBoxProvider",
 						properties: {
 							objectDefaultTimeout          : 5,
 							objectDefaultLastAccessTimeout: 0,
@@ -79,14 +71,10 @@ class {
 							objectStore                   : "ConcurrentStore"
 						}
 					},
-
 				pilotboxCooldowns: useRedis
-					? {
-						provider  : "coldbox.system.cache.providers.BoxLangColdBoxProvider",
-						properties: { cacheName: redisCacheName }
-					}
+					? { provider: "coldbox.system.cache.providers.BoxLangColdBoxProvider", properties: { cacheName: redisCacheName } }
 					: {
-						provider  : "coldbox.system.cache.providers.CacheBoxColdBoxProvider",
+						provider: "coldbox.system.cache.providers.CacheBoxColdBoxProvider",
 						properties: {
 							objectDefaultTimeout          : 120,
 							objectDefaultLastAccessTimeout: 0,
@@ -100,7 +88,7 @@ class {
 						}
 					}
 			}
-		}
+		};
 	}
 
 	/**
@@ -108,27 +96,27 @@ class {
 	 *
 	 * @return string The registered BoxLang cache name, or empty string when Redis is disabled.
 	 */
-	private string function configureOptionalRedisCache() {
+	private string function configureOptionalRedisCache(){
 		var redisHost = trim( getSystemSetting( "REDIS_HOST", "" ) );
 		if ( !len( redisHost ) ) {
 			return "";
 		}
 
 		try {
-			var cacheService = createObject( "java", "ortus.boxlang.runtime.BoxRuntime" )
-				.getInstance()
-				.getCacheService();
-			var cacheName = "pilotboxRedis";
+			var cacheService = createObject( "java", "ortus.boxlang.runtime.BoxRuntime" ).getInstance().getCacheService();
+			var cacheName    = "pilotboxRedis";
 
 			if ( !cacheService.hasCache( cacheName ) ) {
 				var properties = {
-					"host"      : redisHost,
-					"port"      : toString( val( getSystemSetting( "REDIS_PORT", 6379 ) ) ),
-					"password"  : getSystemSetting( "REDIS_PASSWORD", "" ),
-					"database"  : toString( val( getSystemSetting( "REDIS_DATABASE", 0 ) ) ),
-					"useSSL"    : lcase( trim( toString( getSystemSetting( "REDIS_USE_SSL", false ) ) ) ) == "true" ? "true" : "false",
-					"keyprefix" : "pilotbox",
-					"timeout"   : "2000"
+					"host"     : redisHost,
+					"port"     : toString( val( getSystemSetting( "REDIS_PORT", 6379 ) ) ),
+					"password" : getSystemSetting( "REDIS_PASSWORD", "" ),
+					"database" : toString( val( getSystemSetting( "REDIS_DATABASE", 0 ) ) ),
+					"useSSL"   : lcase( trim( toString( getSystemSetting( "REDIS_USE_SSL", false ) ) ) ) == "true"
+						? "true"
+						: "false",
+					"keyprefix": "pilotbox",
+					"timeout"  : "2000"
 				};
 				cacheService.createCache( cacheName, "Redis", properties );
 			}

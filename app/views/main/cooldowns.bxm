@@ -33,7 +33,7 @@
 				</tr>
 			</thead>
 			<tbody>
-				<bx:if condition="#( arrayLen( prc.cooldowns ) == 0 )#">
+				<bx:if condition = "#( arrayLen( prc.cooldowns ) == 0 )#">
 					<tr><td colspan="4" class="text-center text-muted py-4">No cooldowns recorded.</td></tr>
 				<bx:else>
 					<bx:loop array="#prc.cooldowns#" index="cooldown">
@@ -42,9 +42,9 @@
 							<td>#isDate( cooldown.lastRebalance ) ? dateTimeFormat( cooldown.lastRebalance, "yyyy-MM-dd HH:mm:ss" ) : encodeForHTML( cooldown.lastRebalance )#</td>
 							<td>#cooldown.invalid ? "-" : dateTimeFormat( cooldown.expiresAt, "yyyy-MM-dd HH:mm:ss" )#</td>
 							<td>
-								<bx:if condition="#cooldown.invalid#">
+								<bx:if condition = "#cooldown.invalid#">
 									<span class="badge text-bg-danger">Invalid timestamp</span>
-								<bx:elseif condition="#cooldown.active#">
+								<bx:elseif condition = "#cooldown.active#">
 									<span class="badge text-bg-warning">#cooldown.remainingMinutes# min remaining</span>
 								<bx:else>
 									<span class="badge text-bg-success">Available</span>

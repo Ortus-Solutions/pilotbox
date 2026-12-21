@@ -7,14 +7,19 @@
  * @author PilotBox
  */
 class accessors="true" {
+
 	/** Absolute path to the service cooldown JSON file (used when Redis is disabled). */
 	property name="cooldownFilePath" inject="coldbox:setting:COOLDOWN_FILE_PATH";
+
 	/** Cooldown window in minutes after a successful rebalance. */
 	property name="cooldownMinutes" inject="coldbox:setting:COOLDOWN_MINUTES";
+
 	/** Optional Redis host; when non-empty, cooldowns are stored in Redis via CacheBox. */
 	property name="redisHost" inject="coldbox:setting:REDIS_HOST";
+
 	/** CacheBox factory used when Redis is enabled. */
 	property name="cacheBox" inject="cachebox";
+
 	/** LogBox logger for cooldown operations. */
 	property name="logger" inject="logbox:logger:{this}";
 
@@ -26,7 +31,7 @@ class accessors="true" {
 	/**
 	 * Returns whether Redis-backed cooldown storage is active.
 	 */
-	boolean function isRedisEnabled() {
+	boolean function isRedisEnabled(){
 		return len( trim( variables.redisHost ?: "" ) ) > 0;
 	}
 
@@ -35,7 +40,7 @@ class accessors="true" {
 	 *
 	 * @return string absolute cooldown file path.
 	 */
-	function getCooldownFilePath() {
+	function getCooldownFilePath(){
 		return variables.cooldownFilePath;
 	}
 
@@ -44,10 +49,10 @@ class accessors="true" {
 	 *
 	 * @return struct keyed by service name, or an empty struct when unavailable.
 	 */
-	function getCooldowns() {
+	function getCooldowns(){
 		if ( isRedisEnabled() ) {
 			try {
-				var cache = variables.cacheBox.getCache( static.REDIS_COOLDOWN_CACHE );
+				var cache  = variables.cacheBox.getCache( static.REDIS_COOLDOWN_CACHE );
 				var stored = cache.get( static.REDIS_COOLDOWN_KEY );
 				if ( isStruct( stored ) ) {
 					return stored;
@@ -80,24 +85,30 @@ class accessors="true" {
 	 * @excludedServices Service names that must never be updated.
 	 * @return boolean indicating whether the service may be updated.
 	 */
-	function canRebalance( required string serviceName, required array excludedServices ) {
+	function canRebalance( required string serviceName, required array excludedServices ){
 		// 1. Check Exclusion List
 		for ( var excludedIndex = 1; excludedIndex <= arrayLen( arguments.excludedServices ); excludedIndex++ ) {
 			if ( trim( arguments.excludedServices[ excludedIndex ] ) == arguments.serviceName ) {
-				variables.logger.info( "⏭️ Skipping '#arguments.serviceName#': Found in PILOTBOX_EXCLUDE_TO_REBALANCE." );
+				variables.logger.info(
+					"⏭️ Skipping '#arguments.serviceName#': Found in PILOTBOX_EXCLUDE_TO_REBALANCE."
+				);
 				return false;
 			}
 		}
 
 		// 2. Check Cooldown Window
-		var cooldownData = getCooldowns();
-		var effectiveCooldownMinutes = val( variables.cooldownMinutes ?: 60 ) > 0 ? val( variables.cooldownMinutes ) : 60;
+		var cooldownData             = getCooldowns();
+		var effectiveCooldownMinutes = val( variables.cooldownMinutes ?: 60 ) > 0
+			? val( variables.cooldownMinutes )
+			: 60;
 
 		if ( cooldownData.keyExists( arguments.serviceName ) ) {
 			try {
 				var lastRebalance = parseDateTime( cooldownData[ arguments.serviceName ] );
 				if ( dateDiff( "n", lastRebalance, now() ) < effectiveCooldownMinutes ) {
-					variables.logger.info( "⏳ Skipping '#arguments.serviceName#': Cooldown active. (Last run: #dateTimeFormat( lastRebalance, 'HH:mm' )#)" );
+					variables.logger.info(
+						"⏳ Skipping '#arguments.serviceName#': Cooldown active. (Last run: #dateTimeFormat( lastRebalance, 'HH:mm' )#)"
+					);
 					return false;
 				}
 			} catch ( any exception ) {
@@ -119,21 +130,28 @@ class accessors="true" {
 	 * @serviceName Successfully updated service name.
 	 * @return void
 	 */
-	function recordRebalance( required string serviceName ) {
-		var effectiveCooldownMinutes = val( variables.cooldownMinutes ?: 60 ) > 0 ? val( variables.cooldownMinutes ) : 60;
+	function recordRebalance( required string serviceName ){
+		var effectiveCooldownMinutes = val( variables.cooldownMinutes ?: 60 ) > 0
+			? val( variables.cooldownMinutes )
+			: 60;
 		bx:lock name="pilotbox_cooldown_store" type="exclusive" timeout="5" {
-			var cooldownData = getCooldowns();
+			var cooldownData                      = getCooldowns();
 			cooldownData[ arguments.serviceName ] = dateTimeFormat( now(), "yyyy-MM-dd'T'HH:mm:ss" );
 			saveCooldowns( cooldownData, effectiveCooldownMinutes );
 		}
 	}
 
-	private void function saveCooldowns( required struct cooldownData, required numeric ttlMinutes ) {
+	private void function saveCooldowns( required struct cooldownData, required numeric ttlMinutes ){
 		if ( isRedisEnabled() ) {
 			var cache = variables.cacheBox.getCache( static.REDIS_COOLDOWN_CACHE );
-			cache.set( static.REDIS_COOLDOWN_KEY, jsonSerialize( arguments.cooldownData ), arguments.ttlMinutes );
+			cache.set(
+				static.REDIS_COOLDOWN_KEY,
+				jsonSerialize( arguments.cooldownData ),
+				arguments.ttlMinutes
+			);
 			return;
 		}
 		fileWrite( variables.cooldownFilePath, jsonSerialize( arguments.cooldownData ) );
 	}
+
 }

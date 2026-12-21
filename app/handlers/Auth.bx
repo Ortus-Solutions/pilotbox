@@ -4,9 +4,10 @@
 class extends="coldbox.system.EventHandler" {
 
 	property name="authService" inject="authenticationService@cbauth";
+
 	property name="flash" inject="coldbox:flash";
 
-	function login( event, rc, prc ) {
+	function login( event, rc, prc ){
 		if ( variables.authService.isLoggedIn() ) {
 			relocate( uri = "/main/cooldowns" );
 			return;
@@ -16,7 +17,7 @@ class extends="coldbox.system.EventHandler" {
 		event.setView( "auth/login" );
 	}
 
-	function authenticate( event, rc, prc ) {
+	function authenticate( event, rc, prc ){
 		if ( !csrfVerify( token = ( rc.csrf ?: "" ) ) ) {
 			variables.flash.put( "authError", "Invalid or expired security token. Please try again." );
 			relocate( uri = "/login" );
@@ -36,7 +37,7 @@ class extends="coldbox.system.EventHandler" {
 		}
 	}
 
-	function logout( event, rc, prc ) {
+	function logout( event, rc, prc ){
 		if ( !csrfVerify( token = ( rc.csrf ?: "" ) ) ) {
 			relocate( uri = "/main/cooldowns" );
 			return;

@@ -1,67 +1,70 @@
 class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
 
-	function beforeAll() {
+	function beforeAll(){
 		super.beforeAll();
 	}
 
-	function run() {
-		describe( "CooldownStore", function() {
-			beforeEach( function() {
+	function run(){
+		describe( "CooldownStore", function(){
+			beforeEach( function(){
 				setup();
 				variables.cooldownStore = getWireBox().getInstance( "CooldownStore" );
 				// Use a temporary file for tests
-				variables.testFilePath = expandPath( "/tests/tmp_cooldowns.json" );
+				variables.testFilePath  = expandPath( "/tests/tmp_cooldowns.json" );
 				variables.cooldownStore.setCooldownFilePath( variables.testFilePath );
 
 				if ( fileExists( variables.testFilePath ) ) {
 					fileDelete( variables.testFilePath );
 				}
-			});
+			} );
 
-			afterEach( function() {
+			afterEach( function(){
 				if ( fileExists( variables.testFilePath ) ) {
 					fileDelete( variables.testFilePath );
 				}
-			});
+			} );
 
-			it( "can retrieve empty cooldowns when file is missing", function() {
+			it( "can retrieve empty cooldowns when file is missing", function(){
 				var result = variables.cooldownStore.getCooldowns();
 				expect( result ).toBeEmpty();
-			});
+			} );
 
-			it( "exposes the configured cooldown file path", function() {
+			it( "exposes the configured cooldown file path", function(){
 				expect( variables.cooldownStore.getCooldownFilePath() ).toBe( variables.testFilePath );
-			});
+			} );
 
-			it( "can record a rebalance and retrieve it", function() {
+			it( "can record a rebalance and retrieve it", function(){
 				variables.cooldownStore.recordRebalance( "test-service" );
 
 				var result = variables.cooldownStore.getCooldowns();
 				expect( result ).toHaveKey( "test-service" );
 				expect( isDate( result[ "test-service" ] ) ).toBeTrue();
-			});
+			} );
 
-			it( "will prevent rebalancing if active cooldown exists", function() {
+			it( "will prevent rebalancing if active cooldown exists", function(){
 				variables.cooldownStore.recordRebalance( "test-service" );
 				var canRebalance = variables.cooldownStore.canRebalance( "test-service", [] );
 				expect( canRebalance ).toBeFalse();
-			});
+			} );
 
-			it( "will allow rebalancing if cooldown is expired", function() {
+			it( "will allow rebalancing if cooldown is expired", function(){
 				// Manually write an expired cooldown
 				var expiredDate = dateAdd( "h", -2, now() );
-				fileWrite( variables.testFilePath, jsonSerialize( { "test-service": dateTimeFormat( expiredDate, "yyyy-MM-dd'T'HH:mm:ss" ) } ) );
+				fileWrite(
+					variables.testFilePath,
+					jsonSerialize( { "test-service": dateTimeFormat( expiredDate, "yyyy-MM-dd'T'HH:mm:ss" ) } )
+				);
 
 				var canRebalance = variables.cooldownStore.canRebalance( "test-service", [] );
 				expect( canRebalance ).toBeTrue();
-			});
+			} );
 
-			it( "will prevent rebalancing if service is in excluded list", function() {
+			it( "will prevent rebalancing if service is in excluded list", function(){
 				var canRebalance = variables.cooldownStore.canRebalance( "test-service", [ "other-service", "test-service" ] );
 				expect( canRebalance ).toBeFalse();
-			});
+			} );
 
-			it( "will allow rebalancing if cooldown timestamp is invalid (cleans up)", function() {
+			it( "will allow rebalancing if cooldown timestamp is invalid (cleans up)", function(){
 				// Manually write an invalid cooldown
 				fileWrite( variables.testFilePath, jsonSerialize( { "test-service": "not-a-date" } ) );
 
@@ -71,9 +74,9 @@ class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
 				// Ensure it was cleaned up
 				var result = variables.cooldownStore.getCooldowns();
 				expect( result ).notToHaveKey( "test-service" );
-			});
+			} );
 
-			it( "disables Redis by default when REDIS_HOST is empty and uses CacheBox when REDIS_HOST is set", function() {
+			it( "disables Redis by default when REDIS_HOST is empty and uses CacheBox when REDIS_HOST is set", function(){
 				expect( variables.cooldownStore.isRedisEnabled() ).toBeFalse();
 
 				variables.cooldownStore.setRedisHost( "127.0.0.1" );
@@ -85,7 +88,8 @@ class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
 				expect( variables.cooldownStore.canRebalance( "redis-service", [] ) ).toBeFalse();
 
 				variables.cooldownStore.setRedisHost( "" );
-			});
-		});
+			} );
+		} );
 	}
+
 }

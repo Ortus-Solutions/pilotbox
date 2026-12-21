@@ -1,8 +1,12 @@
 class {
 
 	property name="prometheusService" inject="PrometheusService";
+
 	property name="rebalanceMode" inject="coldbox:setting:REBALANCE_MODE";
-	property name="scheduleIntervalSeconds" inject="coldbox:setting:SCHEDULE_INTERVAL_SECONDS";
+
+	property
+		name="scheduleIntervalSeconds"
+		inject="coldbox:setting:SCHEDULE_INTERVAL_SECONDS";
 
 	/**
 	 * Configure the ColdBox Scheduler
@@ -10,7 +14,7 @@ class {
 	 */
 	function configure(){
 		var scheduledService = variables.prometheusService;
-		var mode = lcase( trim( variables.rebalanceMode ) );
+		var mode             = lcase( trim( variables.rebalanceMode ) );
 
 		if ( mode != "scheduled" && mode != "both" ) {
 			return;
@@ -25,7 +29,6 @@ class {
 		 * - setExecutor( executorObject ) : change the executor if needed
 		 */
 
-
 		/**
 		 * --------------------------------------------------------------------------
 		 * Register Scheduled Tasks
@@ -34,24 +37,25 @@ class {
 		 * that you can use to register your tasks configurations.
 		 */
 
-		var intervalSeconds = val( variables.scheduleIntervalSeconds ?: 15 ) > 0 ? val( variables.scheduleIntervalSeconds ) : 15;
+		var intervalSeconds = val( variables.scheduleIntervalSeconds ?: 15 ) > 0
+			? val( variables.scheduleIntervalSeconds )
+			: 15;
 
-		task("rebalance-cluster")
-			.call( () => scheduledService.checkSwarmMetrics())
-			.every( intervalSeconds, "seconds");
-
+		task( "rebalance-cluster" ).call( () => scheduledService.checkSwarmMetrics() ).every( intervalSeconds, "seconds" );
 	}
 
 	/**
 	 * Called before the scheduler is going to be shutdown
 	 */
 	function onShutdown(){
+
 	}
 
 	/**
 	 * Called after the scheduler has registered all schedules
 	 */
 	function onStartup(){
+
 	}
 
 	/**
@@ -71,6 +75,7 @@ class {
 	 * @result The result (if any) that the task produced
 	 */
 	function onAnyTaskSuccess( required task, result ){
+
 	}
 
 	/**
@@ -79,6 +84,7 @@ class {
 	 * @task The task about to be executed
 	 */
 	function beforeAnyTask( required task ){
+
 	}
 
 	/**
@@ -88,6 +94,7 @@ class {
 	 * @result The result (if any) that the task produced
 	 */
 	function afterAnyTask( required task, result ){
+
 	}
 
 }

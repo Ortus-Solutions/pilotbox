@@ -11,445 +11,394 @@
  */
 class accessors="true" {
 
-  /** Prometheus query endpoint. */
-  property name="prometheusUrl" inject="coldbox:setting:PROMETHEUS_SERVER";
-  /** Memory percentage above which a node is considered overloaded. */
-  property name="dangerMemoryThreshold" inject="coldbox:setting:DANGER_MEMORY_THRESHOLD";
-  /** Rebalance trigger mode: scheduled, api, or both. */
-  property name="rebalanceMode" inject="coldbox:setting:REBALANCE_MODE";
-  /** Comma-separated service names that must not be rebalanced. */
-  property name="excludedServices" inject="coldbox:setting:PILOTBOX_EXCLUDE_TO_REBALANCE";
-  /** When true, logs candidate selection without calling Portainer updateService. */
-  property name="dryRun" inject="coldbox:setting:REBALANCE_DRY_RUN";
-  /** LogBox logger for this service. */
-  property name="logger" inject="logbox:logger:{this}";
-  /** Portainer API collaborator. */
-  property name="portainerClient" inject="PortainerClient";
-  /** Slack notification collaborator. */
-  property name="slackNotifier" inject="SlackNotifier";
-  /** Cooldown persistence collaborator. */
-  property name="cooldownStore" inject="CooldownStore";
+	/** Prometheus query endpoint. */
+	property name="prometheusUrl" inject="coldbox:setting:PROMETHEUS_SERVER";
 
-  static {
-    MAX_FALLBACK_SERVICES = 5;
-  }
+	/** Memory percentage above which a node is considered overloaded. */
+	property
+		name="dangerMemoryThreshold"
+		inject="coldbox:setting:DANGER_MEMORY_THRESHOLD";
 
-  /**
-   * Checks all nodes above the configured memory threshold and updates at most
-   * one highest-memory eligible service.
-   *
-   * @ignoreMode When true, bypasses the scheduled-mode check (used by API triggers).
-   * @return struct summarizing whether the cluster was checked and if a service was rebalanced.
-   */
-  struct function checkSwarmMetrics( boolean ignoreMode = false ) {
-    if ( !arguments.ignoreMode && !isModeEnabled( "scheduled" ) ) {
-      variables.logger.info("[scheduler] Automatic check skipped; mode=" & variables.rebalanceMode & ".");
-      return {
-        checked: false,
-        rebalanced: false,
-        message: "Scheduled rebalancing is disabled."
-      };
-    }
+	/** Rebalance trigger mode: scheduled, api, or both. */
+	property name="rebalanceMode" inject="coldbox:setting:REBALANCE_MODE";
 
-    variables.logger.info("[scheduler] Starting automatic swarm metrics check.");
-    var excludedServices = len(trim(variables.excludedServices))
-      ? listToArray(variables.excludedServices, ",")
-      : [];
-    var highMemoryNodes = getHighMemoryNodes();
+	/** Comma-separated service names that must not be rebalanced. */
+	property
+		name="excludedServices"
+		inject="coldbox:setting:PILOTBOX_EXCLUDE_TO_REBALANCE";
 
-    if (highMemoryNodes.isEmpty()) {
-      variables.logger.info("[scheduler] Cluster is healthy. No nodes exceed memory threshold.");
-      return {
-        checked: true,
-        rebalanced: false,
-        message: "Cluster is healthy. No nodes exceed memory threshold."
-      };
-    }
+	/** When true, logs candidate selection without calling Portainer updateService. */
+	property name="dryRun" inject="coldbox:setting:REBALANCE_DRY_RUN";
 
-    // Sort overloaded nodes descending by memory usage percentage
-    highMemoryNodes.sort((a, b) => {
-      return val(b.percent) - val(a.percent);
-    });
+	/** LogBox logger for this service. */
+	property name="logger" inject="logbox:logger:{this}";
 
-    for (var nodeIndex = 1; nodeIndex <= arrayLen(highMemoryNodes); nodeIndex++) {
-      var currentNode = highMemoryNodes[nodeIndex];
-      var candidates = getNodeServices(currentNode);
-      var rebalanceAttempt = tryRebalanceCandidates(
-        node = currentNode.node,
-        candidates = candidates,
-        excludedServices = excludedServices,
-        logPrefix = "[scheduler]"
-      );
+	/** Portainer API collaborator. */
+	property name="portainerClient" inject="PortainerClient";
 
-      if (rebalanceAttempt.success) {
-        return {
-          checked: true,
-          rebalanced: true,
-          node: rebalanceAttempt.node,
-          candidate: rebalanceAttempt.candidate,
-          serviceId: rebalanceAttempt.serviceId,
-          warnings: rebalanceAttempt.warnings,
-          message: rebalanceAttempt.message
-        };
-      }
-    }
+	/** Slack notification collaborator. */
+	property name="slackNotifier" inject="SlackNotifier";
 
-    variables.logger.warn("[scheduler] No eligible service could be rebalanced for overloaded nodes.");
-    return {
-      checked: true,
-      rebalanced: false,
-      message: "No eligible service could be rebalanced for overloaded nodes."
-    };
-  }
+	/** Cooldown persistence collaborator. */
+	property name="cooldownStore" inject="CooldownStore";
 
-  /**
-   * Evaluates and optionally rebalances one node requested by an API caller.
-   *
-   * @instance Prometheus instance label for the node, such as swarm3.
-   * @return struct containing success, node, candidate, service ID, warnings, and message.
-   */
-  function rebalanceNode(required string instance, string sourceIp = "", string forwardedFor = "") {
-    if (!isValidNodeIdentifier(arguments.instance)) {
-      variables.logger.warn("[api] Rebalance rejected due to invalid node identifier.");
-      return {
-        success: false,
-        node: arguments.instance,
-        message: "Invalid node or instance identifier."
-      };
-    }
-    var startedAt = getTickCount();
-    variables.logger.info(
-      "[api] Rebalance requested" &
-      " node=" & arguments.instance &
-      " sourceIp=" & (len(arguments.sourceIp) ? arguments.sourceIp : "unknown") &
-      " forwardedFor=" & (len(arguments.forwardedFor) ? arguments.forwardedFor : "none")
-    );
-    var excludedServices = len(trim(variables.excludedServices))
-      ? listToArray(variables.excludedServices, ",")
-      : [];
+	static {
+		MAX_FALLBACK_SERVICES = 5;
+	}
 
-    var candidates = getNodeServices({ node: arguments.instance });
-    if (candidates.isEmpty()) {
-      variables.logger.warn(
-        "[api] Rebalance skipped" &
-        " node=" & arguments.instance &
-        " reason=no-services-found" &
-        " durationMs=" & (getTickCount() - startedAt)
-      );
-      return {
-        success: false,
-        node: arguments.instance,
-        message: "No eligible service was found for this node."
-      };
-    }
+	/**
+	 * Checks all nodes above the configured memory threshold and updates at most
+	 * one highest-memory eligible service.
+	 *
+	 * @ignoreMode When true, bypasses the scheduled-mode check (used by API triggers).
+	 * @return struct summarizing whether the cluster was checked and if a service was rebalanced.
+	 */
+	struct function checkSwarmMetrics( boolean ignoreMode = false ){
+		if ( !arguments.ignoreMode && !isModeEnabled( "scheduled" ) ) {
+			variables.logger.info( "[scheduler] Automatic check skipped; mode=" & variables.rebalanceMode & "." );
+			return { checked: false, rebalanced: false, message: "Scheduled rebalancing is disabled." };
+		}
 
-    var rebalanceAttempt = tryRebalanceCandidates(
-      node = arguments.instance,
-      candidates = candidates,
-      excludedServices = excludedServices,
-      logPrefix = "[api]"
-    );
+		variables.logger.info( "[scheduler] Starting automatic swarm metrics check." );
+		var excludedServices = len( trim( variables.excludedServices ) )
+			? listToArray( variables.excludedServices, "," )
+			: [];
+		var highMemoryNodes = getHighMemoryNodes();
 
-    if (rebalanceAttempt.success) {
-      variables.logger.info(
-        "[api] Rebalance completed" &
-        " node=" & arguments.instance &
-        " service=" & rebalanceAttempt.candidate.name &
-        " serviceId=" & rebalanceAttempt.serviceId &
-        " memoryGb=" & (round(val(rebalanceAttempt.candidate.memory[2]) * 100) / 100) &
-        " success=" & rebalanceAttempt.success &
-        " message=" & rebalanceAttempt.message &
-        " warnings=" & (arrayLen(rebalanceAttempt.warnings) ? arrayToList(rebalanceAttempt.warnings, " | ") : "none") &
-        " durationMs=" & (getTickCount() - startedAt)
-      );
-      return rebalanceAttempt;
-    }
+		if ( highMemoryNodes.isEmpty() ) {
+			variables.logger.info( "[scheduler] Cluster is healthy. No nodes exceed memory threshold." );
+			return { checked: true, rebalanced: false, message: "Cluster is healthy. No nodes exceed memory threshold." };
+		}
 
-    variables.logger.warn(
-      "[api] Rebalance skipped" &
-      " node=" & arguments.instance &
-      " reason=no-eligible-service-rebalanced" &
-      " durationMs=" & (getTickCount() - startedAt)
-    );
-    return {
-      success: false,
-      node: arguments.instance,
-      message: "No eligible service could be rebalanced for this node."
-    };
-  }
+		// Sort overloaded nodes descending by memory usage percentage
+		highMemoryNodes.sort( ( a, b ) => {
+			return val( b.percent ) - val( a.percent );
+		} );
 
-  /**
-   * Attempts to rebalance up to MAX_FALLBACK_SERVICES eligible candidates for a node.
-   *
-   * @node Target Swarm node identifier.
-   * @candidates Candidate services sorted descending by memory usage.
-   * @excludedServices Service names excluded from rebalancing.
-   * @logPrefix Log prefix identifying the trigger source.
-   * @return struct containing success and rebalance details.
-   */
-  private struct function tryRebalanceCandidates(
-    required string node,
-    required array candidates,
-    required array excludedServices,
-    required string logPrefix
-  ) {
-    bx:lock name="pilotbox_rebalance_execution" type="exclusive" timeout="30" {
-      var maxCandidates = min(arrayLen(arguments.candidates), static.MAX_FALLBACK_SERVICES);
+		for ( var nodeIndex = 1; nodeIndex <= arrayLen( highMemoryNodes ); nodeIndex++ ) {
+			var currentNode      = highMemoryNodes[ nodeIndex ];
+			var candidates       = getNodeServices( currentNode );
+			var rebalanceAttempt = tryRebalanceCandidates(
+				node             = currentNode.node,
+				candidates       = candidates,
+				excludedServices = excludedServices,
+				logPrefix        = "[scheduler]"
+			);
 
-      for (var serviceIndex = 1; serviceIndex <= maxCandidates; serviceIndex++) {
-        var candidate = arguments.candidates[serviceIndex];
+			if ( rebalanceAttempt.success ) {
+				return {
+					checked   : true,
+					rebalanced: true,
+					node      : rebalanceAttempt.node,
+					candidate : rebalanceAttempt.candidate,
+					serviceId : rebalanceAttempt.serviceId,
+					warnings  : rebalanceAttempt.warnings,
+					message   : rebalanceAttempt.message
+				};
+			}
+		}
 
-        if (!variables.cooldownStore.canRebalance(candidate.name, arguments.excludedServices)) {
-          variables.logger.info(
-            arguments.logPrefix & " Skipping service " & candidate.name &
-            " (" & (round(val(candidate.memory[2]) * 100) / 100) & " GB): in exclusion list or active cooldown." &
-            " Proceeding to next candidate."
-          );
-          continue;
-        }
+		variables.logger.warn( "[scheduler] No eligible service could be rebalanced for overloaded nodes." );
+		return { checked: true, rebalanced: false, message: "No eligible service could be rebalanced for overloaded nodes." };
+	}
 
-        variables.logger.info(
-          arguments.logPrefix & " Attempting rebalance for candidate" &
-          " node=" & arguments.node &
-          " service=" & candidate.name &
-          " memoryGb=" & (round(val(candidate.memory[2]) * 100) / 100)
-        );
+	/**
+	 * Evaluates and optionally rebalances one node requested by an API caller.
+	 *
+	 * @instance Prometheus instance label for the node, such as swarm3.
+	 * @return struct containing success, node, candidate, service ID, warnings, and message.
+	 */
+	function rebalanceNode( required string instance, string sourceIp = "", string forwardedFor = "" ){
+		if ( !isValidNodeIdentifier( arguments.instance ) ) {
+			variables.logger.warn( "[api] Rebalance rejected due to invalid node identifier." );
+			return { success: false, node: arguments.instance, message: "Invalid node or instance identifier." };
+		}
+		var startedAt = getTickCount();
+		variables.logger.info(
+			"[api] Rebalance requested" & " node=" & arguments.instance & " sourceIp=" & (
+				len( arguments.sourceIp ) ? arguments.sourceIp : "unknown"
+			) & " forwardedFor=" & ( len( arguments.forwardedFor ) ? arguments.forwardedFor : "none" )
+		);
+		var excludedServices = len( trim( variables.excludedServices ) )
+			? listToArray( variables.excludedServices, "," )
+			: [];
 
-        var result = processCandidate(candidate);
-        if (result.success) {
-          variables.logger.info(
-            arguments.logPrefix & " Rebalance completed" &
-            " node=" & arguments.node &
-            " service=" & candidate.name &
-            " serviceId=" & result.serviceId
-          );
-          return {
-            success: true,
-            node: arguments.node,
-            candidate: candidate,
-            serviceId: result.serviceId,
-            warnings: isArray(result.warnings) ? result.warnings : [],
-            message: result.message
-          };
-        }
+		var candidates = getNodeServices( { node: arguments.instance } );
+		if ( candidates.isEmpty() ) {
+			variables.logger.warn(
+				"[api] Rebalance skipped" & " node=" & arguments.instance & " reason=no-services-found" & " durationMs=" & (
+					getTickCount() - startedAt
+				)
+			);
+			return { success: false, node: arguments.instance, message: "No eligible service was found for this node." };
+		}
 
-        variables.logger.warn(
-          arguments.logPrefix & " Rebalance failed for " & candidate.name &
-          ": " & result.message & ". Proceeding to next most resource usage service."
-        );
-      }
-    }
+		var rebalanceAttempt = tryRebalanceCandidates(
+			node             = arguments.instance,
+			candidates       = candidates,
+			excludedServices = excludedServices,
+			logPrefix        = "[api]"
+		);
 
-    return {
-      success: false,
-      node: arguments.node,
-      warnings: [],
-      message: "No eligible service could be rebalanced for this node."
-    };
-  }
+		if ( rebalanceAttempt.success ) {
+			variables.logger.info(
+				"[api] Rebalance completed" & " node=" & arguments.instance & " service=" & rebalanceAttempt.candidate.name & " serviceId=" & rebalanceAttempt.serviceId & " memoryGb=" & (
+					round( val( rebalanceAttempt.candidate.memory[ 2 ] ) * 100 ) / 100
+				) & " success=" & rebalanceAttempt.success & " message=" & rebalanceAttempt.message & " warnings=" & (
+					arrayLen( rebalanceAttempt.warnings ) ? arrayToList( rebalanceAttempt.warnings, " | " ) : "none"
+				) & " durationMs=" & ( getTickCount() - startedAt )
+			);
+			return rebalanceAttempt;
+		}
 
-  /**
-   * Determines whether a rebalance trigger is enabled by configuration.
-   *
-   * @mode Trigger name: scheduled or api.
-   * @return boolean indicating whether the trigger is enabled.
-   */
-  function isModeEnabled(required string mode) {
-    var configuredMode = lcase(trim(variables.rebalanceMode));
-    return configuredMode == "both" || configuredMode == lcase(trim(arguments.mode));
-  }
+		variables.logger.warn(
+			"[api] Rebalance skipped" & " node=" & arguments.instance & " reason=no-eligible-service-rebalanced" & " durationMs=" & (
+				getTickCount() - startedAt
+			)
+		);
+		return { success: false, node: arguments.instance, message: "No eligible service could be rebalanced for this node." };
+	}
 
-  /**
-   * Finds nodes whose calculated memory usage exceeds the configured threshold.
-   *
-   * @return array of node structs containing node, percent, and Prometheus value data.
-   */
-  function getHighMemoryNodes() {
-    var highMemoryNodes = [];
-    var highMemoryQuery = "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > #variables.dangerMemoryThreshold#";
-    var response = runPromQuery(variables.prometheusUrl, highMemoryQuery);
+	/**
+	 * Determines whether a rebalance trigger is enabled by configuration.
+	 *
+	 * @mode Trigger name: scheduled or api.
+	 * @return boolean indicating whether the trigger is enabled.
+	 */
+	function isModeEnabled( required string mode ){
+		var configuredMode = lcase( trim( variables.rebalanceMode ) );
+		return configuredMode == "both" || configuredMode == lcase( trim( arguments.mode ) );
+	}
 
-    if (!isSuccessfulPrometheusResponse(response)) {
-      variables.logger.error("Prometheus did not return a successful node-metrics response.");
-      return highMemoryNodes;
-    }
+	/**
+	 * Finds nodes whose calculated memory usage exceeds the configured threshold.
+	 *
+	 * @return array of node structs containing node, percent, and Prometheus value data.
+	 */
+	function getHighMemoryNodes(){
+		var highMemoryNodes = [];
+		var highMemoryQuery = "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > #variables.dangerMemoryThreshold#";
+		var response = runPromQuery( variables.prometheusUrl, highMemoryQuery );
 
-    if (response.data.result.isEmpty()) {
-      variables.logger.error("Error occurred while fetching high memory usage nodes. Or no data is available.");
-      return highMemoryNodes;
-    }
+		if ( !isSuccessfulPrometheusResponse( response ) ) {
+			variables.logger.error( "Prometheus did not return a successful node-metrics response." );
+			return highMemoryNodes;
+		}
 
-    for (var itemIndex = 1; itemIndex <= arrayLen(response.data.result); itemIndex++) {
-      var item = response.data.result[itemIndex];
-      var swarmNode = item.metric.instance;
-      var percent = item.value[2];
+		if ( response.data.result.isEmpty() ) {
+			variables.logger.error( "Error occurred while fetching high memory usage nodes. Or no data is available." );
+			return highMemoryNodes;
+		}
 
-      variables.logger.info("Highest Memory Node: " & swarmNode & " at " & percent & "%");
+		for ( var itemIndex = 1; itemIndex <= arrayLen( response.data.result ); itemIndex++ ) {
+			var item      = response.data.result[ itemIndex ];
+			var swarmNode = item.metric.instance;
+			var percent   = item.value[ 2 ];
 
-      highMemoryNodes.append({
-        node: swarmNode,
-        percent: percent,
-        value: item.value
-      });
-    }
+			variables.logger.info( "Highest Memory Node: " & swarmNode & " at " & percent & "%" );
 
-    return highMemoryNodes;
-  }
+			highMemoryNodes.append( { node: swarmNode, percent: percent, value: item.value } );
+		}
 
-  /**
-   * Retrieves the top 5 memory consumer services for a node, sorted descending by memory usage.
-   *
-   * @highMemoryNode Node struct containing the Prometheus instance label.
-   * @return array of candidate structs [{ node, name, memory }].
-   */
-  function getNodeServices(required struct highMemoryNode) {
-    if (!arguments.highMemoryNode.keyExists("node") || !isValidNodeIdentifier(toString(arguments.highMemoryNode.node))) {
-      variables.logger.warn("Rejected invalid node identifier in getNodeServices.");
-      return [];
-    }
-    var nodeServiceQuery = 'sort_desc(topk(5,round(sum by (container_label_com_docker_swarm_service_name) (container_memory_working_set_bytes{instance="' & arguments.highMemoryNode.node & '", container_label_com_docker_swarm_service_name!=""})/1073741824,0.01)))';
-    var response = runPromQuery(variables.prometheusUrl, nodeServiceQuery);
-    var candidates = [];
+		return highMemoryNodes;
+	}
 
-    if (!isSuccessfulPrometheusResponse(response)) {
-      variables.logger.warn("Could not identify services for node " & arguments.highMemoryNode.node & ".");
-      return [];
-    }
+	/**
+	 * Retrieves the top 5 memory consumer services for a node, sorted descending by memory usage.
+	 *
+	 * @highMemoryNode Node struct containing the Prometheus instance label.
+	 * @return array of candidate structs [{ node, name, memory }].
+	 */
+	function getNodeServices( required struct highMemoryNode ){
+		if (
+			!arguments.highMemoryNode.keyExists( "node" ) ||
+				!isValidNodeIdentifier( toString( arguments.highMemoryNode.node ) )
+		) {
+			variables.logger.warn( "Rejected invalid node identifier in getNodeServices." );
+			return [];
+		}
+		var nodeServiceQuery = "sort_desc(topk(5,round(sum by (container_label_com_docker_swarm_service_name) (container_memory_working_set_bytes{instance=""" & arguments.highMemoryNode.node & """, container_label_com_docker_swarm_service_name!=""""})/1073741824,0.01)))";
+		var response   = runPromQuery( variables.prometheusUrl, nodeServiceQuery );
+		var candidates = [];
 
-    for (var serviceIndex = 1; serviceIndex <= arrayLen(response.data.result); serviceIndex++) {
-      var serviceData = response.data.result[serviceIndex];
-      var serviceName = serviceData.metric.container_label_com_docker_swarm_service_name;
-      candidates.append({
-        node: arguments.highMemoryNode.node,
-        name: serviceName,
-        memory: serviceData.value
-      });
-    }
+		if ( !isSuccessfulPrometheusResponse( response ) ) {
+			variables.logger.warn( "Could not identify services for node " & arguments.highMemoryNode.node & "." );
+			return [];
+		}
 
-    // Ensure strict descending order by memory usage
-    candidates.sort((a, b) => {
-      return val(b.memory[2]) - val(a.memory[2]);
-    });
+		for ( var serviceIndex = 1; serviceIndex <= arrayLen( response.data.result ); serviceIndex++ ) {
+			var serviceData = response.data.result[ serviceIndex ];
+			var serviceName = serviceData.metric.container_label_com_docker_swarm_service_name;
+			candidates.append( { node: arguments.highMemoryNode.node, name: serviceName, memory: serviceData.value } );
+		}
 
-    return candidates;
-  }
+		// Ensure strict descending order by memory usage
+		candidates.sort( ( a, b ) => {
+			return val( b.memory[ 2 ] ) - val( a.memory[ 2 ] );
+		} );
 
-  /**
-   * Finds the first eligible top-memory service for one overloaded node.
-   *
-   * @highMemoryNode Node struct containing the Prometheus instance label.
-   * @excludedServices Service names excluded from rebalancing.
-   * @return struct candidate or an empty struct when no candidate is eligible.
-   */
-  function processHighMemoryNode(required struct highMemoryNode, required array excludedServices) {
-    var candidates = getNodeServices(arguments.highMemoryNode);
+		return candidates;
+	}
 
-    for (var serviceIndex = 1; serviceIndex <= arrayLen(candidates); serviceIndex++) {
-      var candidate = candidates[serviceIndex];
-      if (variables.cooldownStore.canRebalance(candidate.name, arguments.excludedServices)) {
-        return candidate;
-      }
-    }
+	/**
+	 * Finds the first eligible top-memory service for one overloaded node.
+	 *
+	 * @highMemoryNode Node struct containing the Prometheus instance label.
+	 * @excludedServices Service names excluded from rebalancing.
+	 * @return struct candidate or an empty struct when no candidate is eligible.
+	 */
+	function processHighMemoryNode( required struct highMemoryNode, required array excludedServices ){
+		var candidates = getNodeServices( arguments.highMemoryNode );
 
-    return {};
-  }
+		for ( var serviceIndex = 1; serviceIndex <= arrayLen( candidates ); serviceIndex++ ) {
+			var candidate = candidates[ serviceIndex ];
+			if ( variables.cooldownStore.canRebalance( candidate.name, arguments.excludedServices ) ) {
+				return candidate;
+			}
+		}
 
-  /**
-   * Resolves, updates, and reports one selected service candidate.
-   *
-   * @candidate Service name, node, and Prometheus memory value.
-   * @return struct containing success, service ID, warnings, and message.
-   */
-  function processCandidate(required struct candidate) {
-    var serviceId = variables.portainerClient.getServiceId(arguments.candidate.name);
-    if (!len(serviceId)) {
-      return {
-        success: false,
-        serviceId: "",
-        warnings: [],
-        message: "The Portainer service ID could not be found."
-      };
-    }
+		return {};
+	}
 
-    if (lcase(trim(toString(variables.dryRun ?: false))) == "true") {
-      variables.logger.info("[dry-run] Would rebalance service " & arguments.candidate.name & " (" & serviceId & ").");
-      return {
-        success: true,
-        dryRun: true,
-        serviceId: serviceId,
-        warnings: [],
-        message: "Dry-run mode enabled; skipped Portainer service update."
-      };
-    }
+	/**
+	 * Resolves, updates, and reports one selected service candidate.
+	 *
+	 * @candidate Service name, node, and Prometheus memory value.
+	 * @return struct containing success, service ID, warnings, and message.
+	 */
+	function processCandidate( required struct candidate ){
+		var serviceId = variables.portainerClient.getServiceId( arguments.candidate.name );
+		if ( !len( serviceId ) ) {
+			return { success: false, serviceId: "", warnings: [], message: "The Portainer service ID could not be found." };
+		}
 
-    var updateResult = variables.portainerClient.updateService(serviceId);
-    if (updateResult.success) {
-      variables.cooldownStore.recordRebalance(arguments.candidate.name);
-      variables.logger.info("Updated service " & arguments.candidate.name & " (" & serviceId & ").");
-      variables.slackNotifier.notifySlack(arguments.candidate, serviceId, updateResult.warnings);
-      return {
-        success: true,
-        serviceId: serviceId,
-        warnings: updateResult.warnings,
-        message: "Service rebalanced successfully."
-      };
-    } else {
-      variables.logger.error("Failed to update service " & arguments.candidate.name & ".");
-      return {
-        success: false,
-        serviceId: serviceId,
-        warnings: updateResult.warnings,
-        message: "Portainer did not confirm the service update."
-      };
-    }
-  }
+		if ( lcase( trim( toString( variables.dryRun ?: false ) ) ) == "true" ) {
+			variables.logger.info(
+				"[dry-run] Would rebalance service " & arguments.candidate.name & " (" & serviceId & ")."
+			);
+			return {
+				success  : true,
+				dryRun   : true,
+				serviceId: serviceId,
+				warnings : [],
+				message  : "Dry-run mode enabled; skipped Portainer service update."
+			};
+		}
 
-  /**
-   * Validates that a Prometheus node/instance identifier contains only safe characters.
-   *
-   * @value Node or instance identifier to validate.
-   * @return boolean indicating whether the identifier is safe for PromQL interpolation.
-   */
-  boolean function isValidNodeIdentifier(required string value) {
-    var trimmed = trim(arguments.value);
-    return len(trimmed) > 0 && len(trimmed) <= 253 && reFind("^[a-zA-Z0-9._:-]+$", trimmed) > 0;
-  }
+		var updateResult = variables.portainerClient.updateService( serviceId );
+		if ( updateResult.success ) {
+			variables.cooldownStore.recordRebalance( arguments.candidate.name );
+			variables.logger.info( "Updated service " & arguments.candidate.name & " (" & serviceId & ")." );
+			variables.slackNotifier.notifySlack( arguments.candidate, serviceId, updateResult.warnings );
+			return { success: true, serviceId: serviceId, warnings: updateResult.warnings, message: "Service rebalanced successfully." };
+		} else {
+			variables.logger.error( "Failed to update service " & arguments.candidate.name & "." );
+			return { success: false, serviceId: serviceId, warnings: updateResult.warnings, message: "Portainer did not confirm the service update." };
+		}
+	}
 
-  /**
-   * Executes a Prometheus instant query and converts its JSON response.
-   *
-   * @endpoint Prometheus query API endpoint.
-   * @promQL PromQL expression to execute.
-   * @return struct containing Prometheus status and data, or a controlled error response.
-   */
-  function runPromQuery( required string endpoint, required string promQL ) {
-    try {
-      return http(arguments.endpoint)
-        .urlParam("query", arguments.promQL)
-        .asJSON()
-        .send();
-    } catch (any exception) {
-      variables.logger.error("Prometheus query failed: " & exception.message);
-      return {
-        status: "error",
-        data: { result: [] }
-      };
-    }
-  }
+	/**
+	 * Validates that a Prometheus node/instance identifier contains only safe characters.
+	 *
+	 * @value Node or instance identifier to validate.
+	 * @return boolean indicating whether the identifier is safe for PromQL interpolation.
+	 */
+	boolean function isValidNodeIdentifier( required string value ){
+		var trimmed = trim( arguments.value );
+		return len( trimmed ) > 0 && len( trimmed ) <= 253 && reFind( "^[a-zA-Z0-9._:-]+$", trimmed ) > 0;
+	}
 
-  /**
-   * Validates the response shape required by this service.
-   *
-   * @response Value returned by the Prometheus HTTP client.
-   * @return boolean indicating whether the response contains a successful result array.
-   */
-  function isSuccessfulPrometheusResponse(required any response) {
-    return isStruct(arguments.response) &&
-      arguments.response.keyExists("status") &&
-      arguments.response.status == "success" &&
-      arguments.response.keyExists("data") &&
-      isStruct(arguments.response.data) &&
-      arguments.response.data.keyExists("result") &&
-      isArray(arguments.response.data.result);
-  }
+	/**
+	 * Executes a Prometheus instant query and converts its JSON response.
+	 *
+	 * @endpoint Prometheus query API endpoint.
+	 * @promQL PromQL expression to execute.
+	 * @return struct containing Prometheus status and data, or a controlled error response.
+	 */
+	function runPromQuery( required string endpoint, required string promQL ){
+		try {
+			return http( arguments.endpoint )
+				.urlParam( "query", arguments.promQL )
+				.asJSON()
+				.send();
+		} catch ( any exception ) {
+			variables.logger.error( "Prometheus query failed: " & exception.message );
+			return { status: "error", data: { result: [] } };
+		}
+	}
+
+	/**
+	 * Validates the response shape required by this service.
+	 *
+	 * @response Value returned by the Prometheus HTTP client.
+	 * @return boolean indicating whether the response contains a successful result array.
+	 */
+	function isSuccessfulPrometheusResponse( required any response ){
+		return isStruct( arguments.response ) && arguments.response.keyExists( "status" ) &&
+							arguments.response.status == "success" &&
+						arguments.response.keyExists( "data" ) &&
+					isStruct( arguments.response.data ) &&
+				arguments.response.data.keyExists( "result" ) &&
+			isArray( arguments
+				.response
+				.data
+				.result );
+	}
+
+	/**
+	 * Attempts to rebalance up to MAX_FALLBACK_SERVICES eligible candidates for a node.
+	 *
+	 * @node Target Swarm node identifier.
+	 * @candidates Candidate services sorted descending by memory usage.
+	 * @excludedServices Service names excluded from rebalancing.
+	 * @logPrefix Log prefix identifying the trigger source.
+	 * @return struct containing success and rebalance details.
+	 */
+	private struct function tryRebalanceCandidates( required string node, required array candidates, required array excludedServices, required string logPrefix )
+	{
+		bx:lock name="pilotbox_rebalance_execution" type="exclusive" timeout="30" {
+			var maxCandidates = min( arrayLen( arguments.candidates ), static.MAX_FALLBACK_SERVICES );
+
+			for ( var serviceIndex = 1; serviceIndex <= maxCandidates; serviceIndex++ ) {
+				var candidate = arguments.candidates[ serviceIndex ];
+
+				if ( !variables.cooldownStore.canRebalance( candidate.name, arguments.excludedServices ) ) {
+					variables.logger.info(
+						arguments.logPrefix & " Skipping service " & candidate.name & " (" & (
+							round( val( candidate.memory[ 2 ] ) * 100 ) / 100
+						) & " GB): in exclusion list or active cooldown." & " Proceeding to next candidate."
+					);
+					continue;
+				}
+
+				variables.logger.info(
+					arguments.logPrefix & " Attempting rebalance for candidate" & " node=" & arguments.node & " service=" & candidate.name & " memoryGb=" & (
+						round( val( candidate.memory[ 2 ] ) * 100 ) / 100
+					)
+				);
+
+				var result = processCandidate( candidate );
+				if ( result.success ) {
+					variables.logger.info(
+						arguments.logPrefix & " Rebalance completed" & " node=" & arguments.node & " service=" & candidate.name & " serviceId=" & result.serviceId
+					);
+					return {
+						success  : true,
+						node     : arguments.node,
+						candidate: candidate,
+						serviceId: result.serviceId,
+						warnings : isArray( result.warnings ) ? result.warnings : [],
+						message  : result.message
+					};
+				}
+
+				variables.logger.warn(
+					arguments.logPrefix & " Rebalance failed for " & candidate.name & ": " & result.message & ". Proceeding to next most resource usage service."
+				);
+			}
+		}
+
+		return { success: false, node: arguments.node, warnings: [], message: "No eligible service could be rebalanced for this node." };
+	}
+
 }

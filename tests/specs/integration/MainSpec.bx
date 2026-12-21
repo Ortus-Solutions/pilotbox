@@ -32,7 +32,7 @@ class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
 
 	function run(){
 		describe( "Main Handler", () => {
-			beforeEach( currentSpec =>{
+			beforeEach( ( currentSpec ) => {
 				// Setup as a new ColdBox request, VERY IMPORTANT. ELSE EVERYTHING LOOKS LIKE THE SAME REQUEST.
 				setup();
 			} );
@@ -45,9 +45,10 @@ class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
 			it( "can render the cooldowns dashboard", () => {
 				var uiPassword = trim( getSystemSetting( "PILOTBOX_UI_PASSWORD", "" ) );
 				if ( len( uiPassword ) ) {
-					getWireBox()
-						.getInstance( "authenticationService@cbauth" )
-						.authenticate( getSystemSetting( "PILOTBOX_UI_USER", "admin" ), uiPassword );
+					getWireBox().getInstance( "authenticationService@cbauth" ).authenticate(
+						getSystemSetting( "PILOTBOX_UI_USER", "admin" ),
+						uiPassword
+					);
 				}
 				var event = execute( event = "main.cooldowns", renderResults = true );
 				expect( event.getValue( name = "cooldowns", private = true ) ).toBeArray();

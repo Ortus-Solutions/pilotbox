@@ -1,16 +1,21 @@
-
 /**
  * Encapsulates Portainer service lookup and force-update requests.
  *
  * @author PilotBox
  */
 class accessors="true" {
+
 	/** Portainer base URL. */
 	property name="portainerUrl" inject="coldbox:setting:PORTAINER_URL";
+
 	/** Portainer environment endpoint identifier. */
-	property name="portainerEndpointId" inject="coldbox:setting:PORTAINER_ENDPOINT_ID";
+	property
+		name="portainerEndpointId"
+		inject="coldbox:setting:PORTAINER_ENDPOINT_ID";
+
 	/** API key sent to Portainer. */
 	property name="portainerApiKey" inject="coldbox:setting:PORTAINER_TOKEN";
+
 	/** LogBox logger for Portainer operations. */
 	property name="logger" inject="logbox:logger:{this}";
 
@@ -20,20 +25,18 @@ class accessors="true" {
 	 * @serviceName Docker Swarm service name.
 	 * @return string service ID, or an empty value when not found.
 	 */
-	function getServiceId( required string serviceName ) {
+	function getServiceId( required string serviceName ){
 		try {
 			var portainerResponse = http( variables.portainerUrl & "/api/endpoints/" & variables.portainerEndpointId & "/docker/services" )
 				.get()
 				.header( "X-API-Key", variables.portainerApiKey )
-				.urlParam( "filters", jsonSerialize( { name : [ arguments.serviceName ] } ) )
+				.urlParam( "filters", jsonSerialize( { name: [ arguments.serviceName ] } ) )
 				.asJSON()
 				.send();
 
 			if (
-				isArray( portainerResponse ) &&
-				arrayLen( portainerResponse ) &&
-				isStruct( portainerResponse[ 1 ] ) &&
-				portainerResponse[ 1 ].keyExists( "ID" )
+				isArray( portainerResponse ) && arrayLen( portainerResponse ) && isStruct( portainerResponse[ 1 ] ) &&
+					portainerResponse[ 1 ].keyExists( "ID" )
 			) {
 				var serviceId = portainerResponse[ 1 ].ID;
 				variables.logger.info( "Retrieved service ID for " & arguments.serviceName & ": " & serviceId );
@@ -54,35 +57,27 @@ class accessors="true" {
 	 * @serviceId Portainer service identifier.
 	 * @return struct with success, warnings, and the raw Portainer response.
 	 */
-	function updateService( required string serviceId ) {
+	function updateService( required string serviceId ){
 		try {
 			var updateResponse = http( variables.portainerUrl & "/api/endpoints/" & variables.portainerEndpointId & "/forceupdateservice" )
 				.put()
 				.header( "X-API-Key", variables.portainerApiKey )
-				.jsonBody( jsonSerialize( {
-					pullImage : false,
-					serviceID : arguments.serviceId
-				} ) )
+				.jsonBody( jsonSerialize( { pullImage: false, serviceID: arguments.serviceId } ) )
 				.asJSON()
 				.send();
 
 			var hasWarningsKey = isStruct( updateResponse ) && updateResponse.keyExists( "Warnings" );
-			var warnings = ( hasWarningsKey && isArray( updateResponse.Warnings ) )
+			var warnings       = ( hasWarningsKey && isArray( updateResponse.Warnings ) )
 				? updateResponse.Warnings
 				: [];
 
-			return {
-				success  : hasWarningsKey,
-				warnings : warnings,
-				response : isStruct( updateResponse ) ? updateResponse : {}
-			};
+			return { success: hasWarningsKey, warnings: warnings, response: isStruct( updateResponse ) ? updateResponse : {} };
 		} catch ( any exception ) {
-			variables.logger.error( "Portainer update failed for service " & arguments.serviceId & ": " & exception.message );
-			return {
-				success  : false,
-				warnings : [],
-				response : {}
-			};
+			variables.logger.error(
+				"Portainer update failed for service " & arguments.serviceId & ": " & exception.message
+			);
+			return { success: false, warnings: [], response: {} };
 		}
 	}
+
 }

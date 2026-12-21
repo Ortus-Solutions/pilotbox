@@ -1,317 +1,308 @@
 class extends="coldbox.system.EventHandler" {
 
-  property name="prometheusService" inject="PrometheusService";
-  property name="cooldownStore" inject="CooldownStore";
-  property name="logger" inject="logbox:logger:{this}";
-  property name="apiToken" inject="coldbox:setting:REBALANCE_API_TOKEN";
-  property name="grafanaWebhookToken" inject="coldbox:setting:GRAFANA_WEBHOOK_TOKEN";
-  property name="rebalanceMode" inject="coldbox:setting:REBALANCE_MODE";
-  property name="cooldownMinutes" inject="coldbox:setting:COOLDOWN_MINUTES";
+	property name="prometheusService" inject="PrometheusService";
 
-  function cooldowns(event, rc, prc) {
-    if (!authorize(event)) {
-      event.setHTTPHeader(statusCode = 401);
-      return { error: true, message: "Unauthorized" };
-    }
+	property name="cooldownStore" inject="CooldownStore";
 
-    var currentTime = now();
-    var data = [];
-    var cooldowns = variables.cooldownStore.getCooldowns();
+	property name="logger" inject="logbox:logger:{this}";
 
-    var effectiveCooldownMinutes = val(variables.cooldownMinutes ?: 60) > 0 ? val(variables.cooldownMinutes) : 60;
+	property name="apiToken" inject="coldbox:setting:REBALANCE_API_TOKEN";
 
-    for (var serviceName in cooldowns) {
-      try {
-        var lastRebalance = parseDateTime(cooldowns[serviceName]);
-        var expiresAt = dateAdd("n", effectiveCooldownMinutes, lastRebalance);
-        data.append({
-          service: serviceName,
-          lastRebalance: dateTimeFormat(lastRebalance, "yyyy-MM-dd'T'HH:mm:ss"),
-          expiresAt: dateTimeFormat(expiresAt, "yyyy-MM-dd'T'HH:mm:ss"),
-          remainingMinutes: max(0, dateDiff("n", currentTime, expiresAt)),
-          active: expiresAt > currentTime,
-          invalid: false
-        });
-      } catch (any exception) {
-        data.append({
-          service: serviceName,
-          lastRebalance: cooldowns[serviceName],
-          expiresAt: "",
-          remainingMinutes: 0,
-          active: false,
-          invalid: true
-        });
-      }
-    }
+	property
+		name="grafanaWebhookToken"
+		inject="coldbox:setting:GRAFANA_WEBHOOK_TOKEN";
 
-    return { error: false, data: data };
-  }
+	property name="rebalanceMode" inject="coldbox:setting:REBALANCE_MODE";
 
-  function rebalance(event, rc, prc) {
-    if (!authorize(event)) {
-      event.setHTTPHeader(statusCode = 401);
-      return { error: true, message: "Unauthorized" };
-    }
+	property name="cooldownMinutes" inject="coldbox:setting:COOLDOWN_MINUTES";
 
-    if (!variables.prometheusService.isModeEnabled("api")) {
-      event.setHTTPHeader(statusCode = 403);
-      return {
-        error: true,
-        message: "API-triggered rebalancing is disabled.",
-        mode: variables.rebalanceMode
-      };
-    }
+	function cooldowns( event, rc, prc ){
+		if ( !authorize( event ) ) {
+			event.setHTTPHeader( statusCode = 401 );
+			return { error: true, message: "Unauthorized" };
+		}
 
-    var instance = "";
-    if (rc.keyExists("instance")) {
-      instance = rc.instance;
-    } else if (rc.keyExists("node")) {
-      instance = rc.node;
-    }
-    if (!len(trim(instance))) {
-      event.setHTTPHeader(statusCode = 400);
-      return { error: true, message: "A node or instance value is required." };
-    }
-    if (!variables.prometheusService.isValidNodeIdentifier(instance)) {
-      event.setHTTPHeader(statusCode = 400);
-      return { error: true, message: "Invalid node or instance identifier." };
-    }
+		var currentTime = now();
+		var data        = [];
+		var cooldowns   = variables.cooldownStore.getCooldowns();
 
-    var sourceIp = cgi.keyExists("remote_addr") ? cgi.remote_addr : "unknown";
-    var forwardedFor = event.getHTTPHeader(header = "X-Forwarded-For", defaultValue = "");
-    var result = variables.prometheusService.rebalanceNode(
-      trim(instance),
-      sourceIp,
-      forwardedFor
-    );
-    event.setHTTPHeader(statusCode = result.success ? 200 : 409);
-    return { error: !result.success, data: result };
-  }
+		var effectiveCooldownMinutes = val( variables.cooldownMinutes ?: 60 ) > 0
+			? val( variables.cooldownMinutes )
+			: 60;
 
-  /**
-   * General-purpose API endpoint to check overloaded Swarm nodes via Prometheus
-   * or rebalance a specific node without requiring Grafana.
-   */
-  function check(event, rc, prc) {
-    if (!authorize(event)) {
-      event.setHTTPHeader(statusCode = 401);
-      return { error: true, message: "Unauthorized" };
-    }
+		for ( var serviceName in cooldowns ) {
+			try {
+				var lastRebalance = parseDateTime( cooldowns[ serviceName ] );
+				var expiresAt     = dateAdd( "n", effectiveCooldownMinutes, lastRebalance );
+				data.append(
+					{
+						service         : serviceName,
+						lastRebalance   : dateTimeFormat( lastRebalance, "yyyy-MM-dd'T'HH:mm:ss" ),
+						expiresAt       : dateTimeFormat( expiresAt, "yyyy-MM-dd'T'HH:mm:ss" ),
+						remainingMinutes: max( 0, dateDiff( "n", currentTime, expiresAt ) ),
+						active          : expiresAt > currentTime,
+						invalid         : false
+					}
+				);
+			} catch ( any exception ) {
+				data.append(
+					{
+						service         : serviceName,
+						lastRebalance   : cooldowns[ serviceName ],
+						expiresAt       : "",
+						remainingMinutes: 0,
+						active          : false,
+						invalid         : true
+					}
+				);
+			}
+		}
 
-    if (!variables.prometheusService.isModeEnabled("api")) {
-      event.setHTTPHeader(statusCode = 403);
-      return {
-        error: true,
-        message: "API-triggered rebalancing is disabled.",
-        mode: variables.rebalanceMode
-      };
-    }
+		return { error: false, data: data };
+	}
 
-    var instance = "";
-    if (rc.keyExists("instance")) {
-      instance = trim(rc.instance);
-    } else if (rc.keyExists("node")) {
-      instance = trim(rc.node);
-    }
+	function rebalance( event, rc, prc ){
+		if ( !authorize( event ) ) {
+			event.setHTTPHeader( statusCode = 401 );
+			return { error: true, message: "Unauthorized" };
+		}
 
-    if (len(instance) && !variables.prometheusService.isValidNodeIdentifier(instance)) {
-      event.setHTTPHeader(statusCode = 400);
-      return { error: true, message: "Invalid node or instance identifier." };
-    }
+		if ( !variables.prometheusService.isModeEnabled( "api" ) ) {
+			event.setHTTPHeader( statusCode = 403 );
+			return { error: true, message: "API-triggered rebalancing is disabled.", mode: variables.rebalanceMode };
+		}
 
-    var runAsync = rc.keyExists("async") && isBoolean(rc.async) && rc.async;
-    var sourceIp = cgi.keyExists("remote_addr") ? cgi.remote_addr : "unknown";
-    var forwardedFor = event.getHTTPHeader(header = "X-Forwarded-For", defaultValue = "");
+		var instance = "";
+		if ( rc.keyExists( "instance" ) ) {
+			instance = rc.instance;
+		} else if ( rc.keyExists( "node" ) ) {
+			instance = rc.node;
+		}
+		if ( !len( trim( instance ) ) ) {
+			event.setHTTPHeader( statusCode = 400 );
+			return { error: true, message: "A node or instance value is required." };
+		}
+		if ( !variables.prometheusService.isValidNodeIdentifier( instance ) ) {
+			event.setHTTPHeader( statusCode = 400 );
+			return { error: true, message: "Invalid node or instance identifier." };
+		}
 
-    if (runAsync) {
-      var rebalanceService = variables.prometheusService;
-      var appLogger = variables.logger;
-      executorGet("io-tasks").submit(() => {
-        try {
-          if (len(instance)) {
-            rebalanceService.rebalanceNode(instance, sourceIp, forwardedFor);
-          } else {
-            rebalanceService.checkSwarmMetrics(ignoreMode = true);
-          }
-        } catch (any exception) {
-          appLogger.error("[api] Asynchronous check failed: " & exception.message, exception);
-        }
-      });
+		var sourceIp     = cgi.keyExists( "remote_addr" ) ? cgi.remote_addr : "unknown";
+		var forwardedFor = event.getHTTPHeader( header = "X-Forwarded-For", defaultValue = "" );
+		var result       = variables.prometheusService.rebalanceNode( trim( instance ), sourceIp, forwardedFor );
+		event.setHTTPHeader( statusCode = result.success ? 200 : 409 );
+		return { error: !result.success, data: result };
+	}
 
-      event.setHTTPHeader(statusCode = 202);
-      return {
-        error: false,
-        message: "Rebalance check accepted for asynchronous processing.",
-        data: { async: true, node: instance }
-      };
-    }
+	/**
+	 * General-purpose API endpoint to check overloaded Swarm nodes via Prometheus
+	 * or rebalance a specific node without requiring Grafana.
+	 */
+	function check( event, rc, prc ){
+		if ( !authorize( event ) ) {
+			event.setHTTPHeader( statusCode = 401 );
+			return { error: true, message: "Unauthorized" };
+		}
 
-    if (len(instance)) {
-      var nodeResult = variables.prometheusService.rebalanceNode(instance, sourceIp, forwardedFor);
-      event.setHTTPHeader(statusCode = nodeResult.success ? 200 : 409);
-      return { error: !nodeResult.success, data: nodeResult };
-    }
+		if ( !variables.prometheusService.isModeEnabled( "api" ) ) {
+			event.setHTTPHeader( statusCode = 403 );
+			return { error: true, message: "API-triggered rebalancing is disabled.", mode: variables.rebalanceMode };
+		}
 
-    var clusterResult = variables.prometheusService.checkSwarmMetrics(ignoreMode = true);
-    return { error: false, data: clusterResult };
-  }
+		var instance = "";
+		if ( rc.keyExists( "instance" ) ) {
+			instance = trim( rc.instance );
+		} else if ( rc.keyExists( "node" ) ) {
+			instance = trim( rc.node );
+		}
 
-  function grafana(event, rc, prc) {
-    if (!authorizeGrafana(event)) {
-      event.setHTTPHeader(statusCode = 401);
-      return { error: true, message: "Unauthorized" };
-    }
+		if ( len( instance ) && !variables.prometheusService.isValidNodeIdentifier( instance ) ) {
+			event.setHTTPHeader( statusCode = 400 );
+			return { error: true, message: "Invalid node or instance identifier." };
+		}
 
-    if (!variables.prometheusService.isModeEnabled("api")) {
-      event.setHTTPHeader(statusCode = 403);
-      return { error: true, message: "API-triggered rebalancing is disabled.", mode: variables.rebalanceMode };
-    }
+		var runAsync     = rc.keyExists( "async" ) && isBoolean( rc.async ) && rc.async;
+		var sourceIp     = cgi.keyExists( "remote_addr" ) ? cgi.remote_addr : "unknown";
+		var forwardedFor = event.getHTTPHeader( header = "X-Forwarded-For", defaultValue = "" );
 
-    if (!rc.keyExists("alerts") || !isArray(rc.alerts)) {
-      event.setHTTPHeader(statusCode = 400);
-      return { error: true, message: "Grafana payload must contain an alerts array." };
-    }
+		if ( runAsync ) {
+			var rebalanceService = variables.prometheusService;
+			var appLogger        = variables.logger;
+			executorGet( "io-tasks" ).submit( () => {
+				try {
+					if ( len( instance ) ) {
+						rebalanceService.rebalanceNode( instance, sourceIp, forwardedFor );
+					} else {
+						rebalanceService.checkSwarmMetrics( ignoreMode = true );
+					}
+				} catch ( any exception ) {
+					appLogger.error( "[api] Asynchronous check failed: " & exception.message, exception );
+				}
+			} );
 
-    var queuedNodes = getQueuedGrafanaNodes(rc.alerts);
-    var sourceIp = cgi.keyExists("remote_addr") ? cgi.remote_addr : "unknown";
-    var forwardedFor = event.getHTTPHeader(header = "X-Forwarded-For", defaultValue = "");
+			event.setHTTPHeader( statusCode = 202 );
+			return { error: false, message: "Rebalance check accepted for asynchronous processing.", data: { async: true, node: instance } };
+		}
 
-    for (var nodeIndex = 1; nodeIndex <= arrayLen(queuedNodes); nodeIndex++) {
-      queueGrafanaRebalance(queuedNodes[nodeIndex], sourceIp, forwardedFor);
-    }
+		if ( len( instance ) ) {
+			var nodeResult = variables.prometheusService.rebalanceNode( instance, sourceIp, forwardedFor );
+			event.setHTTPHeader( statusCode = nodeResult.success ? 200 : 409 );
+			return { error: !nodeResult.success, data: nodeResult };
+		}
 
-    if (arrayLen(queuedNodes) == 0) {
-      return { error: false, message: "No firing Grafana alerts required a rebalance.", data: [] };
-    }
+		var clusterResult = variables.prometheusService.checkSwarmMetrics( ignoreMode = true );
+		return { error: false, data: clusterResult };
+	}
 
-    event.setHTTPHeader(statusCode = 202);
-    return {
-      error: false,
-      message: "Grafana rebalance accepted for asynchronous processing.",
-      data: { queuedNodes: queuedNodes }
-    };
-  }
+	function grafana( event, rc, prc ){
+		if ( !authorizeGrafana( event ) ) {
+			event.setHTTPHeader( statusCode = 401 );
+			return { error: true, message: "Unauthorized" };
+		}
 
-  function getQueuedGrafanaNodes(required array alerts) {
-    var queuedNodes = [];
-    var queuedInstances = {};
+		if ( !variables.prometheusService.isModeEnabled( "api" ) ) {
+			event.setHTTPHeader( statusCode = 403 );
+			return { error: true, message: "API-triggered rebalancing is disabled.", mode: variables.rebalanceMode };
+		}
 
-    for (var alertIndex = 1; alertIndex <= arrayLen(arguments.alerts); alertIndex++) {
-      var alert = arguments.alerts[alertIndex];
-      if (!isStruct(alert) || alert.keyExists("status") && lcase(alert.status) != "firing") {
-        continue;
-      }
+		if ( !rc.keyExists( "alerts" ) || !isArray( rc.alerts ) ) {
+			event.setHTTPHeader( statusCode = 400 );
+			return { error: true, message: "Grafana payload must contain an alerts array." };
+		}
 
-      var labels = alert.keyExists("labels") && isStruct(alert.labels) ? alert.labels : {};
-      var instance = labels.keyExists("instance") ? labels.instance : "";
-      if (!len(trim(instance)) && labels.keyExists("node")) {
-        instance = labels.node;
-      }
+		var queuedNodes  = getQueuedGrafanaNodes( rc.alerts );
+		var sourceIp     = cgi.keyExists( "remote_addr" ) ? cgi.remote_addr : "unknown";
+		var forwardedFor = event.getHTTPHeader( header = "X-Forwarded-For", defaultValue = "" );
 
-      if (!len(trim(instance))) {
-        continue;
-      }
+		for ( var nodeIndex = 1; nodeIndex <= arrayLen( queuedNodes ); nodeIndex++ ) {
+			queueGrafanaRebalance( queuedNodes[ nodeIndex ], sourceIp, forwardedFor );
+		}
 
-      instance = trim(instance);
-      if (!variables.prometheusService.isValidNodeIdentifier(instance)) {
-        continue;
-      }
-      if (!queuedInstances.keyExists(instance)) {
-        queuedInstances[instance] = true;
-        queuedNodes.append(instance);
-      }
-    }
+		if ( arrayLen( queuedNodes ) == 0 ) {
+			return { error: false, message: "No firing Grafana alerts required a rebalance.", data: [] };
+		}
 
-    return queuedNodes;
-  }
+		event.setHTTPHeader( statusCode = 202 );
+		return { error: false, message: "Grafana rebalance accepted for asynchronous processing.", data: { queuedNodes: queuedNodes } };
+	}
 
-  private function queueGrafanaRebalance(
-    required string instance,
-    required string sourceIp,
-    required string forwardedFor
-  ) {
-    var targetInstance = arguments.instance;
-    var clientIp = arguments.sourceIp;
-    var clientForwardedFor = arguments.forwardedFor;
-    var rebalanceService = variables.prometheusService;
-    var appLogger = variables.logger;
+	function getQueuedGrafanaNodes( required array alerts ){
+		var queuedNodes     = [];
+		var queuedInstances = {};
 
-    executorGet("io-tasks").submit(() => {
-      try {
-        rebalanceService.rebalanceNode(
-          targetInstance,
-          clientIp,
-          clientForwardedFor
-        );
-      } catch (any exception) {
-        appLogger.error(
-          "[api] Asynchronous Grafana rebalance failed for node=" & targetInstance & ": " & exception.message,
-          exception
-        );
-      }
-    });
-  }
+		for ( var alertIndex = 1; alertIndex <= arrayLen( arguments.alerts ); alertIndex++ ) {
+			var alert = arguments.alerts[ alertIndex ];
+			if ( !isStruct( alert ) || alert.keyExists( "status" ) && lcase( alert.status ) != "firing" ) {
+				continue;
+			}
 
-  private boolean function authorize(required any event) {
-    if (!len(trim(variables.apiToken))) {
-      return false;
-    }
+			var labels   = alert.keyExists( "labels" ) && isStruct( alert.labels ) ? alert.labels : {};
+			var instance = labels.keyExists( "instance" ) ? labels.instance : "";
+			if ( !len( trim( instance ) ) && labels.keyExists( "node" ) ) {
+				instance = labels.node;
+			}
 
-    var apiKey = trim(event.getHTTPHeader(header = "X-API-Key", defaultValue = ""));
-    var authorization = trim(event.getHTTPHeader(header = "Authorization", defaultValue = ""));
-    var bearerToken = reReplaceNoCase(authorization, "^Bearer\s+", "");
+			if ( !len( trim( instance ) ) ) {
+				continue;
+			}
 
-    return tokensMatch(apiKey, variables.apiToken) ||
-      (len(bearerToken) && tokensMatch(bearerToken, variables.apiToken));
-  }
+			instance = trim( instance );
+			if ( !variables.prometheusService.isValidNodeIdentifier( instance ) ) {
+				continue;
+			}
+			if ( !queuedInstances.keyExists( instance ) ) {
+				queuedInstances[ instance ] = true;
+				queuedNodes.append( instance );
+			}
+		}
 
-  private boolean function authorizeGrafana(required any event) {
-    var expectedToken = trim(variables.grafanaWebhookToken);
-    if (!len(expectedToken)) {
-      expectedToken = trim(getSetting("GRAFANA_WEBHOOK_TOKEN", ""));
-    }
-    if (!len(expectedToken)) {
-      expectedToken = trim(getSystemSetting("GRAFANA_WEBHOOK_TOKEN", ""));
-    }
-    if (!len(expectedToken) && structKeyExists(server, "system") && structKeyExists(server.system, "environment") && server.system.environment.keyExists("GRAFANA_WEBHOOK_TOKEN")) {
-      expectedToken = trim(server.system.environment.GRAFANA_WEBHOOK_TOKEN);
-    }
+		return queuedNodes;
+	}
 
-    if (!len(expectedToken)) {
-      return false;
-    }
+	private function queueGrafanaRebalance( required string instance, required string sourceIp, required string forwardedFor )
+	{
+		var targetInstance     = arguments.instance;
+		var clientIp           = arguments.sourceIp;
+		var clientForwardedFor = arguments.forwardedFor;
+		var rebalanceService   = variables.prometheusService;
+		var appLogger          = variables.logger;
 
-    var authorization = trim(event.getHTTPHeader(header = "Authorization", defaultValue = ""));
-    var bearerToken = reReplaceNoCase(authorization, "^Bearer\s+", "");
-    var grafanaToken = trim(event.getHTTPHeader(header = "X-Grafana-Token", defaultValue = ""));
-    var webhookToken = trim(event.getHTTPHeader(header = "X-Webhook-Token", defaultValue = ""));
-    var apiToken = trim(event.getHTTPHeader(header = "X-API-Key", defaultValue = ""));
+		executorGet( "io-tasks" ).submit( () => {
+			try {
+				rebalanceService.rebalanceNode( targetInstance, clientIp, clientForwardedFor );
+			} catch ( any exception ) {
+				appLogger.error(
+					"[api] Asynchronous Grafana rebalance failed for node=" & targetInstance & ": " & exception.message,
+					exception
+				);
+			}
+		} );
+	}
 
-    if (!len(authorization) && cgi.keyExists("http_authorization")) {
-      bearerToken = reReplaceNoCase(trim(cgi.http_authorization), "^Bearer\s+", "");
-    }
-    if (!len(grafanaToken) && cgi.keyExists("http_x_grafana_token")) {
-      grafanaToken = trim(cgi.http_x_grafana_token);
-    }
-    if (!len(webhookToken) && cgi.keyExists("http_x_webhook_token")) {
-      webhookToken = trim(cgi.http_x_webhook_token);
-    }
+	private boolean function authorize( required any event ){
+		if ( !len( trim( variables.apiToken ) ) ) {
+			return false;
+		}
 
-    return tokensMatch(bearerToken, expectedToken) ||
-      tokensMatch(grafanaToken, expectedToken) ||
-      tokensMatch(webhookToken, expectedToken) ||
-      tokensMatch(apiToken, expectedToken);
-  }
+		var apiKey        = trim( event.getHTTPHeader( header = "X-API-Key", defaultValue = "" ) );
+		var authorization = trim( event.getHTTPHeader( header = "Authorization", defaultValue = "" ) );
+		var bearerToken   = reReplaceNoCase( authorization, "^Bearer\s+", "" );
 
-  private boolean function tokensMatch(required string provided, required string expected) {
-    if (!len(arguments.provided) || !len(arguments.expected)) {
-      return false;
-    }
+		return tokensMatch( apiKey, variables.apiToken ) ||
+			( len( bearerToken ) && tokensMatch( bearerToken, variables.apiToken ) );
+	}
 
-    var messageDigest = createObject("java", "java.security.MessageDigest");
-    return messageDigest.isEqual(
-      arguments.provided.getBytes("UTF-8"),
-      arguments.expected.getBytes("UTF-8")
-    );
-  }
+	private boolean function authorizeGrafana( required any event ){
+		var expectedToken = trim( variables.grafanaWebhookToken );
+		if ( !len( expectedToken ) ) {
+			expectedToken = trim( getSetting( "GRAFANA_WEBHOOK_TOKEN", "" ) );
+		}
+		if ( !len( expectedToken ) ) {
+			expectedToken = trim( getSystemSetting( "GRAFANA_WEBHOOK_TOKEN", "" ) );
+		}
+		if (
+			!len( expectedToken ) && structKeyExists( server, "system" ) &&
+					structKeyExists( server.system, "environment" ) &&
+				server.system.environment.keyExists( "GRAFANA_WEBHOOK_TOKEN" )
+		) {
+			expectedToken = trim( server
+				.system
+				.environment
+				.GRAFANA_WEBHOOK_TOKEN );
+		}
+
+		if ( !len( expectedToken ) ) {
+			return false;
+		}
+
+		var authorization = trim( event.getHTTPHeader( header = "Authorization", defaultValue = "" ) );
+		var bearerToken   = reReplaceNoCase( authorization, "^Bearer\s+", "" );
+		var grafanaToken  = trim( event.getHTTPHeader( header = "X-Grafana-Token", defaultValue = "" ) );
+		var webhookToken  = trim( event.getHTTPHeader( header = "X-Webhook-Token", defaultValue = "" ) );
+		var apiToken      = trim( event.getHTTPHeader( header = "X-API-Key", defaultValue = "" ) );
+
+		if ( !len( authorization ) && cgi.keyExists( "http_authorization" ) ) {
+			bearerToken = reReplaceNoCase( trim( cgi.http_authorization ), "^Bearer\s+", "" );
+		}
+		if ( !len( grafanaToken ) && cgi.keyExists( "http_x_grafana_token" ) ) {
+			grafanaToken = trim( cgi.http_x_grafana_token );
+		}
+		if ( !len( webhookToken ) && cgi.keyExists( "http_x_webhook_token" ) ) {
+			webhookToken = trim( cgi.http_x_webhook_token );
+		}
+
+		return tokensMatch( bearerToken, expectedToken ) || tokensMatch( grafanaToken, expectedToken ) ||
+				tokensMatch( webhookToken, expectedToken ) ||
+			tokensMatch( apiToken, expectedToken );
+	}
+
+	private boolean function tokensMatch( required string provided, required string expected ){
+		if ( !len( arguments.provided ) || !len( arguments.expected ) ) {
+			return false;
+		}
+
+		var messageDigest = createObject( "java", "java.security.MessageDigest" );
+		return messageDigest.isEqual( arguments.provided.getBytes( "UTF-8" ), arguments.expected.getBytes( "UTF-8" ) );
+	}
+
 }

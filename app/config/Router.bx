@@ -3,22 +3,22 @@
  */
 class {
 
-  function configure(){
-    route( "/healthcheck", function( event, rc, prc ){
-      return "Ok!";
-    } );
+	function configure(){
+		route( "/healthcheck", function( event, rc, prc ){
+			return "Ok!";
+		} );
 
-    get( "/", "Main.index" );
-    get( "/login", "Auth.login" );
-    post( "/login", "Auth.authenticate" );
-    post( "/logout", "Auth.logout" );
-    get( "/cooldowns", "Main.cooldowns" );
-    get( "/main/cooldowns", "Main.cooldowns" );
+		get( "/", "Main.index" );
+		get( "/login", "Auth.login" );
+		post( "/login", "Auth.authenticate" );
+		post( "/logout", "Auth.logout" );
+		get( "/cooldowns", "Main.cooldowns" );
+		get( "/main/cooldowns", "Main.cooldowns" );
 
-    get( "/api/rebalance/cooldowns", "api.cooldowns" );
-    post( "/api/rebalance/grafana", "api.grafana" );
-    post( "/api/rebalance/check", "api.check" );
-    post( "/api/rebalance", "api.rebalance" );
-  }
+		get( "/api/rebalance/cooldowns", "api.cooldowns" );
+		post( "/api/rebalance/grafana", "api.grafana" );
+		post( "/api/rebalance/check", "api.check" );
+		post( "/api/rebalance", "api.rebalance" );
+	}
 
 }

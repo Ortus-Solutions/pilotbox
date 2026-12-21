@@ -10,42 +10,46 @@ class extends="coldbox.system.EventHandler" {
 	}
 
 	function cooldowns( event, rc, prc ){
-		prc.cooldowns = [];
-		prc.cooldownFile = variables.cooldownStore.getCooldownFilePath(); // Need to expose this getter
+		prc.cooldowns     = [];
+		prc.cooldownFile  = variables.cooldownStore.getCooldownFilePath(); // Need to expose this getter
 		prc.configuration = {
-			prometheusServer: getSetting( "PROMETHEUS_SERVER", "Not configured" ),
-			portainerUrl: getSetting( "PORTAINER_URL", "Not configured" ),
+			prometheusServer     : getSetting( "PROMETHEUS_SERVER", "Not configured" ),
+			portainerUrl         : getSetting( "PORTAINER_URL", "Not configured" ),
 			dangerMemoryThreshold: getSetting( "DANGER_MEMORY_THRESHOLD", "Not configured" ),
-			excludedServices: getSetting( "PILOTBOX_EXCLUDE_TO_REBALANCE", "None" ),
-			portainerToken: getSetting( "PORTAINER_TOKEN", "" ).len() ? "Configured" : "Not configured"
+			excludedServices     : getSetting( "PILOTBOX_EXCLUDE_TO_REBALANCE", "None" ),
+			portainerToken       : getSetting( "PORTAINER_TOKEN", "" ).len() ? "Configured" : "Not configured"
 		};
 
 		var cooldownData = variables.cooldownStore.getCooldowns();
-		var currentTime = now();
+		var currentTime  = now();
 
 		for ( var serviceName in cooldownData ) {
 			try {
-				var lastRebalance = parseDateTime( cooldownData[ serviceName ] );
-				var expiresAt = dateAdd( "n", 60, lastRebalance );
+				var lastRebalance    = parseDateTime( cooldownData[ serviceName ] );
+				var expiresAt        = dateAdd( "n", 60, lastRebalance );
 				var remainingMinutes = max( 0, dateDiff( "n", currentTime, expiresAt ) );
 
-				prc.cooldowns.append({
-					service: serviceName,
-					lastRebalance: lastRebalance,
-					expiresAt: expiresAt,
-					remainingMinutes: remainingMinutes,
-					active: expiresAt > currentTime,
-					invalid: false
-				});
+				prc.cooldowns.append(
+					{
+						service         : serviceName,
+						lastRebalance   : lastRebalance,
+						expiresAt       : expiresAt,
+						remainingMinutes: remainingMinutes,
+						active          : expiresAt > currentTime,
+						invalid         : false
+					}
+				);
 			} catch ( any exception ) {
-				prc.cooldowns.append({
-					service: serviceName,
-					lastRebalance: cooldownData[ serviceName ],
-					expiresAt: "",
-					remainingMinutes: 0,
-					active: false,
-					invalid: true
-				});
+				prc.cooldowns.append(
+					{
+						service         : serviceName,
+						lastRebalance   : cooldownData[ serviceName ],
+						expiresAt       : "",
+						remainingMinutes: 0,
+						active          : false,
+						invalid         : true
+					}
+				);
 			}
 		}
 
@@ -61,15 +65,19 @@ class extends="coldbox.system.EventHandler" {
 	 */
 
 	function onAppInit( event, rc, prc ){
+
 	}
 
 	function onRequestStart( event, rc, prc ){
+
 	}
 
 	function onRequestEnd( event, rc, prc ){
+
 	}
 
 	function onSessionStart( event, rc, prc ){
+
 	}
 
 	function onSessionEnd( event, rc, prc ){
@@ -93,7 +101,7 @@ class extends="coldbox.system.EventHandler" {
 	}
 
 	function unauthorized( event, rc, prc ){
-		event.setHTTPHeader( name = "WWW-Authenticate", value = 'Basic realm="PilotBox"' );
+		event.setHTTPHeader( name = "WWW-Authenticate", value = "Basic realm=""PilotBox""" );
 		event.renderData( data = "Unauthorized", statusCode = 401 );
 	}
 

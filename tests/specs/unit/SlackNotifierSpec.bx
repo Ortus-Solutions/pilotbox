@@ -1,22 +1,27 @@
 class extends="coldbox.system.testing.BaseTestCase" appMapping="/app" {
 
-	function beforeAll() {
+	function beforeAll(){
 		super.beforeAll();
 	}
 
-	function run() {
-		describe( "SlackNotifier", function() {
-			beforeEach( function() {
+	function run(){
+		describe( "SlackNotifier", function(){
+			beforeEach( function(){
 				setup();
 				variables.slackNotifier = getWireBox().getInstance( "SlackNotifier" );
-			});
+			} );
 
-			it( "does nothing if webhook URL is empty", function() {
+			it( "does nothing if webhook URL is empty", function(){
 				variables.slackNotifier.setSlackWebhookUrl( "" );
 				// If it tried to send, it would error because there's no URL.
 				// Since it doesn't error, it proves it exited early.
-				variables.slackNotifier.notifySlack( { name: "svc", node: "node1", memory: [0, 0, 50] }, "id123", [] );
-			});
-		});
+				variables.slackNotifier.notifySlack(
+					{ name: "svc", node: "node1", memory: [ 0, 0, 50 ] },
+					"id123",
+					[]
+				);
+			} );
+		} );
 	}
+
 }
