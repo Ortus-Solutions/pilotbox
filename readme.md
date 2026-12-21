@@ -174,6 +174,12 @@ Build the image locally using the public `ortussolutions/commandbox:jre21-ocengi
 docker build -t ortussolutions/pilotbox .
 ```
 
+## Contributing & Changelog
+
+- [Contributing Guidelines](CONTRIBUTING.md)
+- [Changelog](changelog.md)
+- [Security Policy](.github/SECURITY.md)
+
 ## License
 
 PilotBox is open-source software licensed under the [Apache License, Version 2.0](LICENSE).

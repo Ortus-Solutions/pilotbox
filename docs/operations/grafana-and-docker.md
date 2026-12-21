@@ -51,7 +51,6 @@ docker compose -f docker-compose.test.yml down
 ```bash
 boxlang check --source app --quiet
 boxlang check --source tests/specs --quiet
-boxlang check --source packages/pilotbox --quiet
 box testbox run
 ```
 

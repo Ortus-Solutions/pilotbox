@@ -100,6 +100,7 @@ jobs:
           title: "v${{ env.VERSION }}"
           token: ${{ secrets.GITHUB_TOKEN }}
           ref: refs/tags/v${{ env.VERSION }}
+          changelog: changelog.md
 
   prep_next_release:
     name: Prep Next Release
