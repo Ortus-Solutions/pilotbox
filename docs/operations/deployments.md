@@ -5,7 +5,7 @@ description: Deployment patterns for PilotBox across CommandBox, Docker, Docker 
 
 # Deployment Examples
 
-Choose the deployment pattern that fits your Docker Swarm environment.
+Choose the deployment pattern that fits your Docker Swarm environment. For a full walkthrough covering prerequisites, storage permissions, host-header allowlists, dry-run verification, and Grafana setup, follow the [Docker Swarm Deployment Guide](docker-swarm-deployment.md).
 
 > **Important:** PilotBox is designed specifically for **Docker Swarm** clusters. It queries Prometheus for Swarm service memory metrics (`container_label_com_docker_swarm_service_name`) and force-updates services through Portainer's Docker Swarm endpoint.
 >
@@ -117,6 +117,8 @@ services:
 
 ## 4. Docker Swarm Stack (`docker stack deploy`)
 
+For complete step-by-step instructions (network creation, UID `1000:1000` volume permissions, `PILOTBOX_ALLOWED_HOSTS`, dry-run validation, and rolling updates), see the [Docker Swarm Deployment Guide](docker-swarm-deployment.md).
+
 When deploying PilotBox inside a **Docker Swarm** cluster:
 
 - Keep **`replicas: 1`** so only one instance writes to the cooldown JSON file and evaluates cluster metrics.
@@ -125,7 +127,7 @@ When deploying PilotBox inside a **Docker Swarm** cluster:
 ```yaml
 services:
   pilotbox:
-    image: ortussolutions/pilotbox:latest
+    image: ghcr.io/ortus-solutions/pilotbox:latest
     ports:
       - "8080:8080"
     environment:
@@ -142,6 +144,9 @@ services:
       GRAFANA_WEBHOOK_TOKEN: ${GRAFANA_WEBHOOK_TOKEN}
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
       COOLDOWN_FILE_PATH: /data/rebalance_cooldowns.json
+      PILOTBOX_ALLOWED_HOSTS: localhost,localhost:8080,127.0.0.1,127.0.0.1:8080,pilotbox:8080
+      PILOTBOX_UI_USER: ${PILOTBOX_UI_USER:-admin}
+      PILOTBOX_UI_PASSWORD: ${PILOTBOX_UI_PASSWORD:?PILOTBOX_UI_PASSWORD is required}
     volumes:
       - /opt/pilotbox/data:/data
     networks:

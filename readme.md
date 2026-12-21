@@ -105,6 +105,7 @@ Copy `.env.example` to `.env` for local development. Never commit `.env` or real
 | `COOLDOWN_MINUTES` | Cooldown window in minutes | `60` |
 | `SCHEDULE_INTERVAL_SECONDS` | Scheduler interval in seconds | `15` |
 | `COLDBOX_REINIT_PASSWORD` | Password for `?fwreinit=true` (auto-generated in `production` if unset) | secret |
+| `PILOTBOX_ALLOWED_HOSTS` | Comma-separated `Host` header allowlist (`cbsecurity`) | `localhost:8080,pilotbox:8080` |
 | `PILOTBOX_UI_USER` / `PILOTBOX_UI_PASSWORD` | UI auth for `/main/cooldowns` (`cbsecurity`; fails closed in `production` if unset) | `admin` / secret |
 | `REDIS_HOST` / `REDIS_PORT` | Optional Redis host/port (enabled when `REDIS_HOST` is set) | `127.0.0.1` / `6379` |
 
@@ -161,6 +162,7 @@ Guides:
 - [Installation](docs/getting-started/installation.md)
 - [Configuration](docs/getting-started/configuration.md)
 - [API Reference](docs/operations/api-reference.md)
+- [Docker Swarm Deployment Guide](docs/operations/docker-swarm-deployment.md)
 - [Deployment Examples](docs/operations/deployments.md)
 - [Grafana, Docker & Testing](docs/operations/grafana-and-docker.md)
 

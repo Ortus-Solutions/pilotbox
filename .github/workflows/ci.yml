@@ -1,6 +1,6 @@
-name: PilotBox CI/CD
+name: PilotBox CI
 
-# Only on Development we build snapshots
+# Build container images on main (latest) and development (snapshot)
 on:
   push:
     branches:
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       run_tests:
-        description: Run the test suite before building and deploying
+        description: Run the test suite before building
         type: choice
         options:
           - run
@@ -24,8 +24,6 @@ concurrency:
 
 env:
   PROJECT_NAME: "pilotbox"
-  DOCKER_STACK_NAME: "ops-pilotbox"
-  DOCKER_IMAGE_NAME: "app"
 
 jobs:
   #############################################
@@ -39,7 +37,7 @@ jobs:
       checks: write
 
   #############################################
-  # Build App and Docker Image
+  # Build App and Container Image
   #############################################
   build:
     name: Build
@@ -49,7 +47,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-      deployments: write
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -75,19 +72,13 @@ jobs:
           export PACKAGE_VERSION=$( cat box.json | jq '.version' -r )
           echo "VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
           box package set version=@build.version@+@build.number@
-          # main or snapshot
+          echo "DOCKER_IMAGE_NAME=$(echo "ghcr.io/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
           echo "Github Ref is $GITHUB_REF"
-          echo "BRANCH=main" >> $GITHUB_ENV
-          echo "DEPLOY_TIER=production" >> $GITHUB_ENV
           echo "DOCKER_IMAGE_TAG=latest" >> $GITHUB_ENV
           echo "DOCKER_VERSION_TAG=${PACKAGE_VERSION}.${GITHUB_RUN_NUMBER}" >> $GITHUB_ENV
-          echo "PORTAINER_URL=https://portainer.ortuscloud.io:9000" >> $GITHUB_ENV
           if [ "$GITHUB_REF" == 'refs/heads/development' ]; then
-            echo "BRANCH=development" >> $GITHUB_ENV
-            echo "DEPLOY_TIER=staging" >> $GITHUB_ENV
             echo "DOCKER_IMAGE_TAG=snapshot" >> $GITHUB_ENV
             echo "DOCKER_VERSION_TAG=$PACKAGE_VERSION-snapshot" >> $GITHUB_ENV
-            echo "PORTAINER_URL=https://portainer.ortushq.com" >> $GITHUB_ENV
           fi
 
       - name: Install Production Dependencies
@@ -108,11 +99,11 @@ jobs:
         id: buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Github Container Registry Login
+      - name: GitHub Container Registry Login
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
-          username: publisher
+          username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build image and push to GitHub Container Registry
@@ -122,67 +113,12 @@ jobs:
           # Disabling provenance check due to https://community.fly.io/t/images-built-with-the-latest-docker-buildx-and-or-github-actions-work-again/10816
           provenance: false
           builder: ${{ steps.buildx.outputs.name }}
-          file: .github/build/Dockerfile
+          file: Dockerfile
           context: .
           tags: |
-            ghcr.io/${{ github.repository }}/${{ env.DOCKER_IMAGE_NAME }}:${{ env.DOCKER_IMAGE_TAG }}
-            ghcr.io/${{ github.repository }}/${{ env.DOCKER_IMAGE_NAME }}:${{ env.DOCKER_VERSION_TAG }}
+            ${{ env.DOCKER_IMAGE_NAME }}:${{ env.DOCKER_IMAGE_TAG }}
+            ${{ env.DOCKER_IMAGE_NAME }}:${{ env.DOCKER_VERSION_TAG }}
           push: true
 
       - name: Image digest
         run: echo "${{ steps.docker_build.outputs.digest }}"
-
-  #############################################
-  # Deploy Application via Portainer Stack
-  #############################################
-  deploy:
-    name: Deploy Application
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      deployments: write
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Setup Environment Variables For Deploy Process
-        run: |
-          echo "PORTAINER_URL=https://portainer.ortuscloud.io:9000" >> $GITHUB_ENV
-          echo "DEPLOY_TIER=production" >> $GITHUB_ENV
-          if [ "$GITHUB_REF" == 'refs/heads/development' ]; then
-            echo "DEPLOY_TIER=staging" >> $GITHUB_ENV
-            echo "PORTAINER_URL=https://portainer.ortushq.com" >> $GITHUB_ENV
-          fi
-
-      - name: Update Portainer Stack Services
-        uses: ortus-solutions-private/gh-action-portainer-stacks@v2.0.2
-        with:
-          portainerURL: ${{ env.PORTAINER_URL }}
-          username: ${{ secrets.PORTAINER_DEPLOY_USERNAME }}
-          password: ${{ secrets.PORTAINER_DEPLOY_PASSWORD }}
-          stackName: ${{ env.DOCKER_STACK_NAME }}
-          deployTier: ${{ env.DEPLOY_TIER }}
-
-      - name: Check whether a Slack Webhook is Configured
-        id: webhook_configured
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-        run: |
-          if [ -n "$SLACK_WEBHOOK_URL" ]; then
-            echo "is_set=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "is_set=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Inform Slack
-        if: ${{ steps.webhook_configured.outputs.is_set == 'true' && always() }}
-        uses: rtCamp/action-slack-notify@v2
-        env:
-          SLACK_CHANNEL: coding
-          SLACK_COLOR: ${{ job.status }}
-          SLACK_ICON_EMOJI: ":bell:"
-          SLACK_MESSAGE: '${{ env.PROJECT_NAME }} Built with ${{ job.status }}!'
-          SLACK_TITLE: "${{ env.PROJECT_NAME }} Build"
-          SLACK_USERNAME: CI
-          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}

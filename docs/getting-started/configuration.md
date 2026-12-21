@@ -29,6 +29,7 @@ PilotBox reads configuration from environment variables (or `.env` in local Comm
 | `COOLDOWN_MINUTES` | Cooldown window in minutes after a rebalance | `60` | `60` |
 | `SCHEDULE_INTERVAL_SECONDS` | Scheduler interval in seconds (`scheduled`/`both` modes) | `15` | `15` |
 | `COLDBOX_REINIT_PASSWORD` | Password required for `?fwreinit=true` (random in `production` if unset) | `""` | secret |
+| `PILOTBOX_ALLOWED_HOSTS` | Comma-separated `Host` header allowlist (`cbsecurity`) | `localhost,localhost:8080,localhost:8081,127.0.0.1,127.0.0.1:8080,127.0.0.1:8081` | `localhost:8080,pilotbox:8080,pilotbox.example.com` |
 | `PILOTBOX_UI_USER` | UI login username for `/main/cooldowns` (`cbsecurity`) | `admin` | `admin` |
 | `PILOTBOX_UI_PASSWORD` | UI login password (optional in dev; `/main/cooldowns` fails closed in `production` when unset) | `""` | secret |
 | `REDIS_HOST` | Optional Redis host (enables Redis cooldowns when set) | `""` | `redis` |

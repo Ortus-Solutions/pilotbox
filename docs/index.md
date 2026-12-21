@@ -49,5 +49,6 @@ docker run -p 8080:8080 ortussolutions/pilotbox
 - [Installation](getting-started/installation.md)
 - [Configuration](getting-started/configuration.md)
 - [API Reference](operations/api-reference.md)
+- [Docker Swarm Deployment Guide](operations/docker-swarm-deployment.md)
 - [Deployment Examples](operations/deployments.md)
 - [Grafana & Docker](operations/grafana-and-docker.md)
