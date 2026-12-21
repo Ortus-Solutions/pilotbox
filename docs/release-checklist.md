@@ -1,6 +1,11 @@
+---
+title: Release & Validation Checklist
+description: Syntax checks, TestBox suites, local E2E testing, and automated release workflows for PilotBox.
+---
+
 # PilotBox Release & Validation Checklist
 
-This guide covers everything needed to validate, test locally with Docker Compose, and publish PilotBox both as a standalone ColdBox/BoxLang application and as a CommandBox module (`box install pilotbox`).
+This guide covers everything needed to validate, test locally with Docker Compose, and release PilotBox as a standalone ColdBox/BoxLang application (`box install pilotbox`) and container image.
 
 ## 1. Syntax & Test Suite Validation
 
@@ -58,9 +63,21 @@ docker compose -f docker-compose.test.yml up -d
    docker compose -f docker-compose.test.yml down
    ```
 
-## 3. Publishing the Package (`box install pilotbox`)
+## 3. Automated Release & Publishing Workflow
 
-1. Update `version` in `box.json`.
+PilotBox uses GitHub Actions workflows mirrored from `ortus-boxlang/BoxLang`:
+
+- **Pull Requests (`.github/workflows/pr.yml`)**: Runs BoxLang formatting checks (`boxlang format --check --source app/,tests/specs/`) and the TestBox suite on PRs targeting `development` or `main`.
+- **Development Snapshots (`.github/workflows/snapshot.yml`)**: On push to `development`, auto-formats BoxLang source (`boxlang format`), runs tests, builds the distribution package (`Build.bx`), pushes the `:snapshot` GHCR container image, and publishes snapshot builds when `FORGEBOX_API_TOKEN` is configured.
+- **Production Releases (`.github/workflows/release.yml`)**: On push to `main`:
+  1. Populates empty `## [Unreleased]` entries in `changelog.md` from Conventional Commits (`cliff.toml` / `git-cliff`).
+  2. Finalizes `changelog.md` under `## [v<VERSION>]` (`keep-a-changelog-new-release` + `markdownlint`), commits `changelog.md`, and tags `v<VERSION>`.
+  3. Builds the distribution package, pushes `:latest` and versioned GHCR container images, publishes to ForgeBox (if `FORGEBOX_API_TOKEN` is set), and creates the GitHub Release with release artifacts.
+  4. Runs `prep_next_release` on `development` to sync the finalized `changelog.md` and bump `box.json` SemVer (`major` on breaking changes, `minor` on `feat:`, otherwise `patch`).
+
+### Manual ForgeBox Publish (Fallback)
+
+1. Update `version` in `box.json` and finalize `changelog.md`.
 2. Package and publish to ForgeBox:
    ```bash
    box forgebox login

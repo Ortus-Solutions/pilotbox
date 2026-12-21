@@ -42,7 +42,7 @@ If you have usage questions, deployment questions, or ideas to discuss, please u
 - The `main` branch tracks stable releases. Send all pull requests against the `development` branch from a dedicated feature or fix branch.
 - Ensure syntax checks, formatting checks, and TestBox suites pass locally before opening a pull request.
 - Include companion TestBox unit/integration tests for bug fixes and new features.
-- Update documentation under `docs/` and add an entry under `## [Unreleased]` in [changelog.md](changelog.md) when applicable.
+- Update documentation under `docs/` and use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `perf:`, `docs:`, `chore:`, `BREAKING CHANGE:`) so `release.yml` and `cliff.toml` can automatically populate [changelog.md](changelog.md) and compute the next SemVer bump.
 - Never commit `.env` files, real API tokens, Portainer credentials, or internal infrastructure hostnames.
 
 ## Security Vulnerabilities

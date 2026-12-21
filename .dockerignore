@@ -4,6 +4,7 @@
 .agents
 .ai
 .vscode
+cliff.toml
 .env
 .env.*
 .engine

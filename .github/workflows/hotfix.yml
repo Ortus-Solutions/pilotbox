@@ -1,0 +1,41 @@
+name: Hotfix Branches
+
+on:
+  push:
+    branches:
+      - "hotfix/**"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  format_check:
+    name: Checks Source Code Formatting
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Setup BoxLang CLI
+        uses: ortus-boxlang/setup-boxlang@main
+        with:
+          modules: bx-cli
+
+      - name: Verify Code Formatting
+        run: boxlang format --check --source app/,tests/specs/
+
+  tests:
+    uses: ./.github/workflows/tests.yml
+    needs: format_check
+    permissions:
+      contents: read
+      checks: write

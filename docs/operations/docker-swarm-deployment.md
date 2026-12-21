@@ -27,7 +27,7 @@ Before deploying PilotBox, make sure your cluster has:
 
 ## Step 1: Choose or Build the Container Image
 
-You can pull a published image from GitHub Container Registry (built by `.github/workflows/ci.yml`):
+You can pull a published image from GitHub Container Registry (built by `.github/workflows/release.yml` and `.github/workflows/snapshot.yml`):
 
 ```bash
 docker pull ghcr.io/ortus-solutions/pilotbox:latest

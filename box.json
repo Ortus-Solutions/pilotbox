@@ -36,6 +36,7 @@
         "resources/docker/test-stack/**",
         "build/**",
         ".tmp/**",
+        "cliff.toml",
         "app/logs/**",
         "runtime/logs/**",
         ".env"
