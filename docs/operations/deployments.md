@@ -127,7 +127,7 @@ When deploying PilotBox inside a **Docker Swarm** cluster:
 ```yaml
 services:
   pilotbox:
-    image: ghcr.io/ortus-solutions/pilotbox:latest
+    image: ortussolutions/pilotbox:latest
     ports:
       - "8080:8080"
     environment:

@@ -1,0 +1,229 @@
+/**
+ * Records short demo videos of PilotBox + Docker Swarm + Portainer + Grafana
+ * using bx-playwright.
+ *
+ * Usage:
+ *   boxlang demos/record-demos.bxs
+ *   boxlang demos/record-demos.bxs --format=shorts
+ *   boxlang demos/record-demos.bxs --format=landscape --only=full
+ *   boxlang demos/record-demos.bxs --format=shorts --only=all
+ */
+
+args = cliGetArgs()
+formatMode = lcase( trim( args.options.format ?: "landscape" ) )
+onlyClip   = lcase( trim( args.options.only ?: "all" ) )
+
+viewport = ( formatMode == "shorts" )
+	? { width : 720, height : 1280 }
+	: { width : 1280, height : 720 }
+
+scriptDir = getDirectoryFromPath( getCurrentTemplatePath() )
+outDir    = scriptDir & "output/" & formatMode
+directoryCreate( outDir, true, true )
+
+portainerUrl = "http://127.0.0.1:9000"
+grafanaUrl   = "http://127.0.0.1:3000/d/pilotbox-swarm-demo?orgId=1&refresh=2s&from=now-5m&to=now&kiosk"
+pilotboxUrl  = "http://127.0.0.1:8080"
+workloadUrl  = "http://127.0.0.1:8000"
+
+uiUser     = "admin"
+uiPassword = "DemoPassword123!"
+apiToken   = "demo-api-token"
+
+function showCaption( required any page, required string title, string subtitle = "", string position = "bottom" ) {
+	var safeTitle    = replace( replace( arguments.title, "\", "\\", "all" ), "'", "\'", "all" )
+	var safeSubtitle = replace( replace( arguments.subtitle, "\", "\\", "all" ), "'", "\'", "all" )
+	var verticalCss  = ( arguments.position == "top" )
+		? "top:12px;left:18px;"
+		: "bottom:18px;left:50%;transform:translateX(-50%);"
+	var alignCss     = ( arguments.position == "top" ) ? "text-align:left;" : "text-align:center;"
+	var js = "() => {" &
+		"const existing = document.getElementById('pilotbox-demo-caption');" &
+		"if (existing) existing.remove();" &
+		"const box = document.createElement('div');" &
+		"box.id = 'pilotbox-demo-caption';" &
+		"box.style.cssText = 'position:fixed;" & verticalCss & "z-index:2147483647;" &
+		"background:rgba(15,23,42,0.94);color:##f8fafc;border:1px solid rgba(56,189,248,0.65);" &
+		"border-radius:12px;padding:10px 18px;font-family:system-ui,-apple-system,sans-serif;" &
+		"box-shadow:0 10px 25px rgba(0,0,0,0.45);max-width:88%;" & alignCss & "pointer-events:none;';" &
+		"box.innerHTML = '<div style=""font-size:15px;font-weight:700;letter-spacing:0.2px;color:##38bdf8"">" & safeTitle & "</div>" &
+		( len( safeSubtitle ) ? "<div style=""font-size:12px;color:##cbd5e1;margin-top:3px"">" & safeSubtitle & "</div>" : "" ) &
+		"';" &
+		"document.body.appendChild(box);" &
+	"}"
+	try {
+		arguments.page.evaluate( js )
+	} catch ( any e ) {}
+}
+
+function loginPortainer( required any page ) {
+	arguments.page.visit( portainerUrl )
+	arguments.page.waitForLoadState( "networkidle" )
+	arguments.page.wait( 800 )
+	if ( findNoCase( "auth", arguments.page.url() ) ) {
+		arguments.page.fill( "input[name='username'], ##username", uiUser )
+		arguments.page.fill( "input[name='password'], ##password", uiPassword )
+		arguments.page.click( "button[type='submit']" )
+		arguments.page.wait( 2000 )
+	}
+}
+
+function saveVideo( required struct kept, required string targetPath ) {
+	if ( arrayLen( arguments.kept.videos ) ) {
+		var src = arguments.kept.videos[ 1 ]
+		if ( fileExists( arguments.targetPath ) ) {
+			fileDelete( arguments.targetPath )
+		}
+		fileMove( src, arguments.targetPath )
+		println( "Saved video: " & arguments.targetPath )
+	}
+}
+
+function hasCooldownFor( required string serviceName ) {
+	try {
+		var res = http( pilotboxUrl & "/api/rebalance/cooldowns" )
+			.get()
+			.header( "X-API-Key", apiToken )
+			.asJSON()
+			.send()
+		if ( isStruct( res ) && res.keyExists( "data" ) && isArray( res.data ) ) {
+			for ( var item in res.data ) {
+				if ( ( item.service ?: "" ) == arguments.serviceName && ( item.active ?: false ) ) {
+					return true
+				}
+			}
+		}
+	} catch ( any e ) {}
+	return false
+}
+
+function triggerSpikeAndWatchRebalance( required any page ) {
+	arguments.page.visit( grafanaUrl )
+	arguments.page.waitForLoadState( "networkidle" )
+	arguments.page.wait( 2000 )
+	showCaption( arguments.page, "Triggering Memory Spike", "api-gateway ramps memory on Swarm node", "top" )
+	arguments.page.wait( 1500 )
+
+	http( workloadUrl & "/spike" ).get().send()
+
+	var rebalanced = false
+	for ( var i = 1; i <= 25; i++ ) {
+		arguments.page.wait( 2000 )
+		if ( !rebalanced && hasCooldownFor( "api-gateway" ) ) {
+			rebalanced = true
+			showCaption( arguments.page, "PilotBox Rebalanced api-gateway!", "Grafana Alert webhook -> Portainer force-update -> memory drops", "top" )
+			arguments.page.wait( 10000 )
+			break
+		}
+		if ( i == 4 ) {
+			showCaption( arguments.page, "Memory Crossing 65% Danger Threshold", "Grafana Alerting firing webhook to PilotBox", "top" )
+		}
+	}
+	if ( !rebalanced ) {
+		println( "Warning: api-gateway rebalance did not appear in cooldowns within wait window." )
+	}
+}
+
+function visitPilotBoxCooldowns( required any page ) {
+	arguments.page.visit( pilotboxUrl & "/login" )
+	arguments.page.waitForLoadState( "networkidle" )
+	showCaption( arguments.page, "PilotBox Operations UI", "Signing in via cbsecurity", "bottom" )
+	arguments.page.wait( 1000 )
+	arguments.page.type( "##username", uiUser, 70 )
+	arguments.page.type( "##password", uiPassword, 55 )
+	arguments.page.wait( 400 )
+	arguments.page.click( "Sign in" )
+	arguments.page.waitForLoadState( "networkidle" )
+	arguments.page.wait( 1500 )
+
+	showCaption( arguments.page, "Active 60-Min Cooldown Recorded", "api-gateway protected; excluded redis never touched", "bottom" )
+	arguments.page.wait( 3500 )
+
+	arguments.page.evaluate( "() => window.scrollTo({ top: 300, behavior: 'smooth' })" )
+	showCaption( arguments.page, "PilotBox Configuration", "Prometheus, Portainer endpoint, 65% threshold, exclusions", "bottom" )
+	arguments.page.wait( 3000 )
+}
+
+pw = playwright( { headless : true, slowMo : 120 } )
+
+try {
+	// Clip 1: Docker Swarm + Portainer + Grafana Baseline
+	if ( onlyClip == "all" || onlyClip == "1" ) {
+		println( "Recording Clip 1 (Swarm & Grafana Baseline)..." )
+		ctx = pw.newContext( { viewport : viewport, artifacts : { directory : outDir, video : "on" } } )
+		page = ctx.newPage()
+
+		loginPortainer( page )
+		page.visit( portainerUrl & "/##!/1/docker/services" )
+		page.wait( 2200 )
+		showCaption( page, "1. Portainer + Docker Swarm", "Services: api-gateway, worker-jobs, and excluded redis", "bottom" )
+		page.wait( 3500 )
+
+		page.visit( portainerUrl & "/##!/1/docker/swarm" )
+		page.wait( 2000 )
+		showCaption( page, "Swarm Cluster Overview", "Live Swarm node monitored by Prometheus + PilotBox", "bottom" )
+		page.wait( 3000 )
+
+		page.visit( grafanaUrl )
+		page.waitForLoadState( "networkidle" )
+		page.wait( 2500 )
+		showCaption( page, "2. Grafana Live Telemetry", "Node memory steady at ~40% (below 65% threshold)", "top" )
+		page.wait( 3500 )
+
+		saveVideo( ctx.close(), outDir & "/01-swarm-and-grafana-baseline.webm" )
+	}
+
+	// Clip 2: Live Memory Spike -> Grafana Alert -> PilotBox Rebalance -> Portainer
+	if ( onlyClip == "all" || onlyClip == "2" ) {
+		println( "Recording Clip 2 (Live Memory Spike & Auto-Rebalance)..." )
+		ctx = pw.newContext( { viewport : viewport, artifacts : { directory : outDir, video : "on" } } )
+		page = ctx.newPage()
+
+		loginPortainer( page )
+		triggerSpikeAndWatchRebalance( page )
+
+		page.visit( portainerUrl & "/##!/1/docker/services" )
+		page.wait( 2500 )
+		showCaption( page, "Portainer Swarm Services", "api-gateway 1/1 Running with fresh update; redis untouched", "bottom" )
+		page.wait( 3500 )
+
+		saveVideo( ctx.close(), outDir & "/02-spike-and-auto-rebalance.webm" )
+	}
+
+	// Clip 3: PilotBox UI Login & Cooldowns Dashboard
+	if ( onlyClip == "all" || onlyClip == "3" ) {
+		println( "Recording Clip 3 (PilotBox Cooldowns Dashboard)..." )
+		ctx = pw.newContext( { viewport : viewport, artifacts : { directory : outDir, video : "on" } } )
+		page = ctx.newPage()
+
+		visitPilotBoxCooldowns( page )
+
+		saveVideo( ctx.close(), outDir & "/03-pilotbox-cooldowns-ui.webm" )
+	}
+
+	// Full End-to-End Walkthrough in One Video
+	if ( onlyClip == "full" ) {
+		println( "Recording Full E2E Walkthrough..." )
+		ctx = pw.newContext( { viewport : viewport, artifacts : { directory : outDir, video : "on" } } )
+		page = ctx.newPage()
+
+		loginPortainer( page )
+		page.visit( portainerUrl & "/##!/1/docker/services" )
+		page.wait( 2000 )
+		showCaption( page, "1. Portainer + Docker Swarm", "Live Swarm services monitored by PilotBox", "bottom" )
+		page.wait( 3000 )
+
+		triggerSpikeAndWatchRebalance( page )
+
+		page.visit( portainerUrl & "/##!/1/docker/services" )
+		page.wait( 2200 )
+		showCaption( page, "Swarm Service Updated", "api-gateway restarted cleanly via Portainer API", "bottom" )
+		page.wait( 3000 )
+
+		visitPilotBoxCooldowns( page )
+
+		saveVideo( ctx.close(), outDir & "/pilotbox-full-demo.webm" )
+	}
+} finally {
+	pw.close()
+}

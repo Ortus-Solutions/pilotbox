@@ -4,6 +4,7 @@ settings.xml
 WEB-INF
 build/**
 site/**
+**/__pycache__/
 
 # Engines + Database + CBFS + Secrets
 .tmp/**
@@ -19,6 +20,7 @@ docker/.db/**
 app/logs/**
 runtime/logs/**
 tests/results/**
+demos/output/**
 tmp_cooldowns.json
 tests/tmp_cooldowns.json
 public/rebalance_cooldowns.json

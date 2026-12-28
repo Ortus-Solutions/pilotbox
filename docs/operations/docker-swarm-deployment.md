@@ -27,10 +27,10 @@ Before deploying PilotBox, make sure your cluster has:
 
 ## Step 1: Choose or Build the Container Image
 
-You can pull a published image from GitHub Container Registry (built by `.github/workflows/release.yml` and `.github/workflows/snapshot.yml`):
+You can pull the published image from Docker Hub (built by `.github/workflows/release.yml` and `.github/workflows/snapshot.yml`):
 
 ```bash
-docker pull ghcr.io/ortus-solutions/pilotbox:latest
+docker pull ortussolutions/pilotbox:latest
 ```
 
 Or build and push your own image from this repository:
@@ -81,7 +81,7 @@ echo "PILOTBOX_UI_PASSWORD=$(openssl rand -hex 24)"
 Create an environment file `.env.swarm` (never commit this file to source control):
 
 ```dotenv
-PILOTBOX_IMAGE=ghcr.io/ortus-solutions/pilotbox:latest
+PILOTBOX_IMAGE=ortussolutions/pilotbox:latest
 APPNAME=PilotBox
 ENVIRONMENT=production
 BOXLANG_DEBUG=false
@@ -134,7 +134,7 @@ Create `docker-compose.swarm.yml` on your Swarm manager:
 ```yaml
 services:
   pilotbox:
-    image: ${PILOTBOX_IMAGE:-ghcr.io/ortus-solutions/pilotbox:latest}
+    image: ${PILOTBOX_IMAGE:-ortussolutions/pilotbox:latest}
     ports:
       - "8080:8080"
     environment:
@@ -323,7 +323,7 @@ If `REBALANCE_MODE` is `api` or `both`:
 
 ```bash
 docker service update \
-  --image ghcr.io/ortus-solutions/pilotbox:1.0.1 \
+  --image ortussolutions/pilotbox:1.0.1 \
   pilotbox_pilotbox
 ```
 

@@ -1,0 +1,16 @@
+println( "Checking FFmpeg..." )
+if ( !audioFfmpeg().available ) {
+	println( "Installing FFmpeg for bx-audio..." )
+	audioFfmpegInstall()
+}
+println( "FFmpeg: " & jsonSerialize( audioFfmpeg() ) )
+
+println( "Available English voices:" )
+voices = audioVoices( language = "en" )
+for ( v in voices ) {
+	println( " - " & ( v.id ?: jsonSerialize( v ) ) )
+}
+
+println( "Testing Kokoro TTS (installing engine + voice on first run)..." )
+buf = audioSpeak( text = "PilotBox demo audio is ready.", voice = "am_michael" )
+println( "Synthesized duration: " & buf.getDurationSeconds() & "s, sampleRate: " & buf.getSampleRate() )

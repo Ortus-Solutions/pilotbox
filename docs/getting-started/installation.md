@@ -54,7 +54,7 @@ docker compose up -d
 ## Option 3: From Source (Development)
 
 ```bash
-git clone https://github.com/ortus-solutions/pilotbox.git
+git clone https://github.com/Ortus-Solutions/pilotbox.git
 cd pilotbox
 cp .env.example .env
 box install

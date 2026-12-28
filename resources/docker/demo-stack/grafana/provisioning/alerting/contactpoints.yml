@@ -1,0 +1,14 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: PilotBox Webhook
+    receivers:
+      - uid: pilotbox-webhook-receiver
+        type: webhook
+        settings:
+          url: http://127.0.0.1:8080/api/rebalance/grafana
+          httpMethod: POST
+          authorization_scheme: Bearer
+          authorization_credentials: demo-grafana-token
+        disableResolveMessage: false

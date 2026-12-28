@@ -1,0 +1,275 @@
+/**
+ * Records Split-View PilotBox demos with bx-playwright and generates
+ * synchronized Kokoro TTS voiceovers muxed via bx-audio.
+ *
+ * Usage:
+ *   boxlang demos/record-voiced-demos.bxs
+ *   boxlang demos/record-voiced-demos.bxs --only=1
+ *   boxlang demos/record-voiced-demos.bxs --only=2
+ *   boxlang demos/record-voiced-demos.bxs --only=3
+ */
+
+args     = cliGetArgs()
+onlyClip = lcase( trim( args.options.only ?: "all" ) )
+
+scriptDir = getDirectoryFromPath( getCurrentTemplatePath() )
+outDir    = scriptDir & "output/voiced"
+directoryCreate( outDir, true, true )
+
+studioUrl   = "http://127.0.0.1:8899"
+pilotboxUrl = "http://127.0.0.1:8080"
+apiToken    = "demo-api-token"
+viewport    = { width : 1280, height : 720 }
+voiceName   = "am_michael"
+
+function synthLine( required string text ) {
+	println( "[tts] " & arguments.text )
+	var raw = audioSpeak( text = arguments.text, voice = voiceName, speed = 1.04 )
+	// Gentle highpass + compression + loudness leveling
+	var cleaned = audioCompress( audioFilter( raw, "highpass", 75, 0.7071 ), -20, 3, 10, 100 )
+	var info    = audioInfo( cleaned, true )
+	var gainDb  = -16 - ( 20 * log10( max( info.rms, 0.0001 ) ) )
+	var peakDb  = 20 * log10( max( info.peak, 0.0001 ) )
+	return audioGain( cleaned, min( gainDb, -1.5 - peakDb ) )
+}
+
+function buildAndMuxAudio( required string rawVideoPath, required array cues, required string finalPath ) {
+	var tl = audioTimeline( bpm = 60, beatsPerBar = 4, sampleRate = 24000, channels = 2 )
+	for ( var cue in arguments.cues ) {
+		audioAdd(
+			timeline = tl,
+			sound    = audioChannels( cue.audio, 2 ),
+			at       = cue.startSec,
+			track    = "voice",
+			gainDb   = 0
+		)
+	}
+	var rendered = audioRender( timeline = tl, tail = 1.0 )
+	var mastered = audioMaster( audio = rendered, target = "streaming", truePeakDb = -1.0 )
+
+	if ( fileExists( arguments.finalPath ) ) {
+		fileDelete( arguments.finalPath )
+	}
+	var written = audioMux( video = arguments.rawVideoPath, audio = mastered, output = arguments.finalPath )
+	println( "[mux] Created voiced video: " & written )
+	// Clean up silent intermediate raw file
+	if ( fileExists( arguments.rawVideoPath ) && arguments.rawVideoPath != arguments.finalPath ) {
+		fileDelete( arguments.rawVideoPath )
+	}
+}
+
+function setCaption( required any page, required string label, required string text ) {
+	arguments.page.evaluate( "() => window.demoControl.setCaption(" & jsonSerialize( arguments.label ) & ", " & jsonSerialize( arguments.text ) & ")" )
+}
+
+function hasCooldownFor( required string serviceName ) {
+	try {
+		var res = http( pilotboxUrl & "/api/rebalance/cooldowns" )
+			.get()
+			.header( "X-API-Key", apiToken )
+			.asJSON()
+			.send()
+		if ( isStruct( res ) && res.keyExists( "data" ) && isArray( res.data ) ) {
+			for ( var item in res.data ) {
+				if ( ( item.service ?: "" ) == arguments.serviceName && ( item.active ?: false ) ) {
+					return true
+				}
+			}
+		}
+	} catch ( any e ) {}
+	return false
+}
+
+pw = playwright( { headless : true, slowMo : 80 } )
+
+try {
+	// =========================================================================
+	// VIDEO 1: Setup, Installation & Execution Modes
+	// =========================================================================
+	if ( onlyClip == "all" || onlyClip == "1" ) {
+		println( "=== Preparing Video 1: Setup & Execution Modes ===" )
+		lines1 = [
+			{
+				step : 1, mode : "scheduled",
+				label : "PilotBox Overview",
+				caption : "Automated Docker Swarm service rebalancing for ColdBox & BoxLang",
+				speech : "Welcome to PilotBox, an automated Docker Swarm service rebalancer built on ColdBox and BoxLang."
+			},
+			{
+				step : 1, mode : "scheduled",
+				label : "Option A: CommandBox",
+				caption : "box install pilotbox -> configure .env -> box server start",
+				speech : "To install with CommandBox, run box install pilotbox, copy dot env example to dot env, and start the server with box server start."
+			},
+			{
+				step : 2, mode : "scheduled",
+				label : "Option B: Containers & Swarm",
+				caption : "docker pull ortussolutions/pilotbox -> docker compose up -d or docker stack deploy",
+				speech : "Or run as a container by pulling ortussolutions slash pilotbox, using Docker Compose, or deploying directly into Docker Swarm with docker stack deploy."
+			},
+			{
+				step : 3, mode : "scheduled",
+				label : "Mode: scheduled",
+				caption : "ColdBox Scheduler polls Prometheus every 15s automatically",
+				speech : "PilotBox supports three execution modes. Scheduled mode runs the ColdBox scheduler every fifteen seconds to check Prometheus automatically, while API triggers return four-oh-three."
+			},
+			{
+				step : 3, mode : "api",
+				label : "Mode: api",
+				caption : "External triggers via POST /api/rebalance, /check, and /grafana",
+				speech : "API mode disables the scheduler so Grafana alerting webhooks or external scripts trigger rebalancing through POST slash api slash rebalance, check, or grafana."
+			},
+			{
+				step : 3, mode : "both",
+				label : "Mode: both + Live Verification",
+				caption : "Scheduled checks + webhooks active; right panel verifies live health and Swarm state",
+				speech : "And both mode runs scheduled checks alongside live webhooks. On the right, PilotBox verifies healthcheck, Prometheus, Portainer, and active cooldowns."
+			}
+		]
+		for ( item in lines1 ) {
+			item.audio = synthLine( item.speech )
+		}
+
+		ctx  = pw.newContext( { viewport : viewport, artifacts : { directory : outDir, video : "on" } } )
+		page = ctx.newPage()
+		t0   = getTickCount()
+		page.visit( studioUrl & "/?scene=setup" )
+		page.waitForLoadState( "networkidle" )
+		page.wait( 600 )
+
+		cues1 = []
+		for ( item in lines1 ) {
+			page.evaluate( "() => window.demoControl.setSetupStep(" & item.step & ", '" & item.mode & "')" )
+			setCaption( page, item.label, item.caption )
+			cues1.append( { startSec : ( getTickCount() - t0 ) / 1000.0, audio : item.audio } )
+			page.wait( int( item.audio.getDurationSeconds() * 1000 ) + 700 )
+		}
+
+		kept1 = ctx.close()
+		if ( arrayLen( kept1.videos ) ) {
+			buildAndMuxAudio( kept1.videos[ 1 ], cues1, outDir & "/01-setup-and-modes-voiced.webm" )
+		}
+	}
+
+	// =========================================================================
+	// VIDEO 2: Grafana Alert Firing -> PilotBox Webhook -> Swarm Rebalance
+	// =========================================================================
+	if ( onlyClip == "all" || onlyClip == "2" ) {
+		println( "=== Preparing Video 2: Grafana Alert Split-View ===" )
+		aIntro  = synthLine( "Now let's watch PilotBox react to a firing Grafana alert in split view. On the left is Grafana monitoring node memory against a sixty-five percent threshold. On the right are live PilotBox logs, Portainer services, and cooldowns." )
+		aSpike  = synthLine( "We trigger a memory spike in api-gateway. Notice node memory climbing rapidly past the sixty-five percent red danger line." )
+		aFiring = synthLine( "Grafana's alert rule fires and sends a POST webhook to slash api slash rebalance slash grafana, returning HTTP two-oh-two accepted." )
+		aDone   = synthLine( "PilotBox skips excluded redis, calls Portainer to force-update api-gateway, and records a sixty-minute cooldown. Memory drops back to healthy, and Portainer confirms the fresh service update." )
+
+		// Reset cluster state cleanly before recording Clip 2
+		http( studioUrl & "/api/live/reset" ).post().send()
+		pageWait = 2000
+
+		ctx  = pw.newContext( { viewport : viewport, artifacts : { directory : outDir, video : "on" } } )
+		page = ctx.newPage()
+		t0   = getTickCount()
+		page.visit( studioUrl & "/?scene=grafana" )
+		page.waitForLoadState( "networkidle" )
+		page.wait( 2000 )
+
+		cues2 = []
+
+		// 1. Intro
+		setCaption( page, "Split View: Grafana + PilotBox", "Left: Grafana telemetry & alert | Right: PilotBox logs, Portainer & cooldowns" )
+		cues2.append( { startSec : ( getTickCount() - t0 ) / 1000.0, audio : aIntro } )
+		page.wait( int( aIntro.getDurationSeconds() * 1000 ) + 600 )
+
+		// 2. Trigger spike
+		setCaption( page, "Memory Spike Triggered", "api-gateway memory climbing above 65% danger threshold" )
+		http( studioUrl & "/api/live/spike" ).post().send()
+		cues2.append( { startSec : ( getTickCount() - t0 ) / 1000.0, audio : aSpike } )
+		page.wait( int( aSpike.getDurationSeconds() * 1000 ) + 500 )
+
+		// 3. Alert firing -> poll until PilotBox records api-gateway cooldown
+		page.evaluate( "() => window.demoControl.setGrafanaState('firing')" )
+		setCaption( page, "Grafana Alert Firing", "POST /api/rebalance/grafana -> 202 Accepted -> evaluating top service" )
+		cues2.append( { startSec : ( getTickCount() - t0 ) / 1000.0, audio : aFiring } )
+		minFiringWaitEnd = getTickCount() + int( aFiring.getDurationSeconds() * 1000 ) + 400
+
+		rebalanced = false
+		for ( i = 1; i <= 25; i++ ) {
+			page.wait( 1500 )
+			if ( hasCooldownFor( "api-gateway" ) ) {
+				rebalanced = true
+				break
+			}
+		}
+		if ( getTickCount() < minFiringWaitEnd ) {
+			page.wait( minFiringWaitEnd - getTickCount() )
+		}
+
+		// 4. Resolved & Cooldown recorded
+		page.evaluate( "() => window.demoControl.setGrafanaState('resolved')" )
+		setCaption( page, "Rebalance Complete", "api-gateway restarted via Portainer; 60-min cooldown active; redis untouched" )
+		cues2.append( { startSec : ( getTickCount() - t0 ) / 1000.0, audio : aDone } )
+		page.wait( int( aDone.getDurationSeconds() * 1000 ) + 2000 )
+
+		kept2 = ctx.close()
+		if ( arrayLen( kept2.videos ) ) {
+			buildAndMuxAudio( kept2.videos[ 1 ], cues2, outDir & "/02-grafana-alert-splitview-voiced.webm" )
+		}
+	}
+
+	// =========================================================================
+	// VIDEO 3: Direct API Requests & Real-Time Execution (Split View)
+	// =========================================================================
+	if ( onlyClip == "all" || onlyClip == "3" ) {
+		println( "=== Preparing Video 3: API Requests Split-View ===" )
+		lines3 = [
+			{
+				preset : "cooldowns",
+				label : "1. GET /api/rebalance/cooldowns",
+				caption : "Authenticated with X-API-Key header -> lists active service cooldowns",
+				speech : "Here is how PilotBox API requests work in real time. First, GET slash api slash rebalance slash cooldowns with an X-API-Key header lists every service currently in cooldown."
+			},
+			{
+				preset : "check",
+				label : "2. POST /api/rebalance/check",
+				caption : 'Body: {"async": false} -> evaluates all Swarm nodes via Prometheus',
+				speech : "Next, POST slash api slash rebalance slash check with async false queries Prometheus across the whole cluster and reports whether any node exceeds the threshold."
+			},
+			{
+				preset : "rebalance",
+				label : "3. POST /api/rebalance",
+				caption : 'Body: {"instance": "ortus-hp"} -> skips api-gateway (cooldown), rebalances worker-jobs',
+				speech : "To rebalance one node directly, send POST slash api slash rebalance with the instance name. Watch the right panel: PilotBox skips api-gateway due to its active cooldown, force-updates worker-jobs through Portainer, and adds it to cooldowns."
+			},
+			{
+				preset : "grafana",
+				label : "4. POST /api/rebalance/grafana",
+				caption : "Authorization: Bearer token + Grafana alert payload -> 202 Accepted",
+				speech : "Finally, Grafana webhooks call POST slash api slash rebalance slash grafana using a Bearer token and alert labels, immediately returning two-oh-two accepted for asynchronous processing."
+			}
+		]
+		for ( item in lines3 ) {
+			item.audio = synthLine( item.speech )
+		}
+
+		ctx  = pw.newContext( { viewport : viewport, artifacts : { directory : outDir, video : "on" } } )
+		page = ctx.newPage()
+		t0   = getTickCount()
+		page.visit( studioUrl & "/?scene=api" )
+		page.waitForLoadState( "networkidle" )
+		page.wait( 800 )
+
+		cues3 = []
+		for ( item in lines3 ) {
+			page.evaluate( "() => window.demoControl.runApiPreset('" & item.preset & "')" )
+			setCaption( page, item.label, item.caption )
+			cues3.append( { startSec : ( getTickCount() - t0 ) / 1000.0, audio : item.audio } )
+			page.wait( int( item.audio.getDurationSeconds() * 1000 ) + 1100 )
+		}
+
+		kept3 = ctx.close()
+		if ( arrayLen( kept3.videos ) ) {
+			buildAndMuxAudio( kept3.videos[ 1 ], cues3, outDir & "/03-api-requests-splitview-voiced.webm" )
+		}
+	}
+} finally {
+	pw.close()
+}

@@ -155,9 +155,11 @@ box run-script docs:build
 box run-script docs:serve
 ```
 
-Guides:
+Guides & Resources:
 
 - [Overview](docs/index.md)
+- [Video Demos](docs/demos.md)
+- [Launch Blog Post](docs/blog/posts/introducing-pilotbox.md)
 - [Requirements](docs/getting-started/requirements.md)
 - [Installation](docs/getting-started/installation.md)
 - [Configuration](docs/getting-started/configuration.md)

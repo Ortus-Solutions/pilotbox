@@ -31,6 +31,8 @@
         "tests/**",
         "site/**",
         "docs/**",
+        "demos/**",
+        "docker-compose.demo.yml",
         "packages/**",
         "node_modules/**",
         "resources/docker/test-stack/**",

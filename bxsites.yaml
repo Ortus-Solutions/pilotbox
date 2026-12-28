@@ -16,6 +16,9 @@ theme:
     search: true
     mcp: true
 nav: []
+repo:
+    url: "https://github.com/Ortus-Solutions/pilotbox"
+    editUri: "edit/main/docs/"
 markdown:
     enableFootnotes: true
     enableDefinitionLists: true

@@ -1,0 +1,302 @@
+/**
+ * Records a fast-paced, BxLens-style ~62s PilotBox trailer at full 1280x720 HD
+ * with animated cursor, kinetic lower-thirds, upbeat synth beat (bx-audio),
+ * ducked Kokoro voiceover, and live Docker Swarm + Grafana + Portainer + PilotBox.
+ *
+ * Output:
+ *   demos/output/trailer/pilotbox-trailer.webm
+ *   demos/output/trailer/pilotbox-trailer.mp4
+ */
+
+scriptDir = getDirectoryFromPath( getCurrentTemplatePath() )
+outDir    = scriptDir & "output/trailer"
+directoryCreate( outDir, true, true )
+
+studioUrl   = "http://127.0.0.1:8899"
+pilotboxUrl = "http://127.0.0.1:8080"
+apiToken    = "demo-api-token"
+viewport    = { width : 1280, height : 720 }
+voiceName   = "am_michael"
+sr          = 44100
+
+function synthVoice( required string text ) {
+	println( "[tts] " & arguments.text )
+	var raw     = audioSpeak( text = arguments.text, voice = voiceName, speed = 1.15 )
+	var resamp  = audioResample( raw, sr )
+	var cleaned = audioReverb(
+		audio = audioCompress( audioFilter( resamp, "highpass", 80, 0.7071 ), -22, 3, 10, 100 ),
+		room  = 0.14,
+		damp  = 0.6,
+		mix   = 0.04
+	)
+	var info   = audioInfo( cleaned, true )
+	var gainDb = -16 - ( 20 * log10( max( info.rms, 0.0001 ) ) )
+	var peakDb = 20 * log10( max( info.peak, 0.0001 ) )
+	return audioChannels( audioGain( cleaned, min( gainDb, -1.0 - peakDb ) ), 2 )
+}
+
+function buildUpbeatMusic( required numeric totalSeconds ) {
+	var bpm  = 118.0
+	var beat = 60.0 / bpm
+	var bar  = beat * 4.0
+	var step = beat / 4.0
+	var bars = max( 4, int( ceiling( arguments.totalSeconds / bar ) ) )
+
+	var chords = [
+		{ bass : 33, notes : [ 57, 60, 64, 69 ] },
+		{ bass : 29, notes : [ 53, 57, 60, 65 ] },
+		{ bass : 36, notes : [ 55, 60, 64, 67 ] },
+		{ bass : 31, notes : [ 55, 59, 62, 67 ] }
+	]
+
+	var padCache   = {}
+	var bassCache  = {}
+	var pluckCache = {}
+	var kick       = audioDrum( type = "kick", pitch = 1.0, decay = 0.85, level = 0.9 )
+	var hat        = audioDrum( type = "hat", seed = 7, level = 0.42 )
+	var crash      = audioDrum( type = "crash", seed = 9, decay = 1.3, level = 0.55 )
+
+	var tl  = audioTimeline( bpm = bpm, beatsPerBar = 4, sampleRate = sr, channels = 2 )
+	var arp = [ 1, 2, 3, 4, 3, 2, 3, 4 ]
+
+	for ( var b = 0; b < bars; b++ ) {
+		var t0     = b * bar
+		var idx    = ( b mod 4 ) + 1
+		var isLast = ( b == bars - 1 )
+
+		if ( !padCache.keyExists( idx ) ) {
+			var saws = []
+			for ( var n in chords[ idx ].notes ) {
+				saws.append( audioOsc( shape = "saw", freq = audioFreq( n - 0.15 ), seconds = bar + 1.0, sampleRate = sr, harmonics = 12 ) )
+				saws.append( audioOsc( shape = "saw", freq = audioFreq( n + 0.15 ), seconds = bar + 1.0, sampleRate = sr, harmonics = 12 ) )
+			}
+			padCache[ idx ] = audioGain( audioFilter( audioEnvelope( audioMix( saws ), 0.35, 3.8 ), "lowpass", 1900, 0.8 ), -13 )
+		}
+		audioAdd( timeline = tl, sound = padCache[ idx ], at = t0, track = "music", gainDb = -2 )
+
+		if ( isLast ) {
+			audioAdd( timeline = tl, sound = crash, at = t0, track = "drums", gainDb = -3 )
+			audioAdd( timeline = tl, sound = audioDrum( type = "kick", pitch = 0.6, decay = 2.4, level = 1.0 ), at = t0, track = "drums", gainDb = -2 )
+			continue
+		}
+
+		for ( var s = 0; s < 16; s += 2 ) {
+			var midi = chords[ idx ].notes[ arp[ ( s / 2 ) mod 8 + 1 ] ] + 12
+			if ( !pluckCache.keyExists( midi ) ) {
+				pluckCache[ midi ] = audioFilter( audioEnvelope( audioOsc( shape = "square", freq = audioFreq( midi ), seconds = 0.22, sampleRate = sr, harmonics = 10 ), 0.002, 0.07 ), "lowpass", 4200, 1.0 )
+			}
+			audioAdd(
+				timeline = tl,
+				sound    = pluckCache[ midi ],
+				at       = t0 + ( s * step ),
+				track    = "music",
+				gainDb   = ( s mod 4 == 0 ) ? -11 : -15,
+				pan      = ( s mod 4 == 0 ) ? -0.3 : 0.3
+			)
+		}
+
+		if ( b >= 1 ) {
+			var bMidi = chords[ idx ].bass
+			if ( !bassCache.keyExists( bMidi ) ) {
+				bassCache[ bMidi ] = audioEnvelope( audioFilter( audioOsc( shape = "saw", freq = audioFreq( bMidi ), seconds = 0.36, sampleRate = sr, harmonics = 14 ), "lowpass", 650, 1.3 ), 0.004, 0.15 )
+			}
+			for ( var s = 0; s < 8; s++ ) {
+				audioAdd( timeline = tl, sound = bassCache[ bMidi ], at = t0 + ( s * beat / 2 ), track = "music", gainDb = ( s mod 2 == 0 ) ? -4 : -7 )
+			}
+			for ( var k = 0; k < 4; k++ ) {
+				audioAdd( timeline = tl, sound = kick, at = t0 + ( k * beat ), track = "drums", gainDb = -5 )
+				audioAdd( timeline = tl, sound = hat, at = t0 + ( k * beat ) + ( beat / 2 ), track = "drums", gainDb = -16, pan = 0.2 )
+			}
+		}
+	}
+
+	var riser = audioFade( audioFilter( audioNoise( seconds = bar, sampleRate = sr, color = "white" ), "highpass", 1300, 0.9 ), bar * 0.9, 0.05, "smooth" )
+	audioAdd( timeline = tl, sound = riser, at = max( 0, ( bars - 2 ) * bar ), track = "music", gainDb = -19 )
+
+	return audioFitTo( audioRender( timeline = tl, tail = 0.5 ), arguments.totalSeconds )
+}
+
+function setLowerThird( required any page, required string pill, required string headline, string sub = "" ) {
+	arguments.page.evaluate(
+		"() => window.demoControl.setLowerThird(" &
+		jsonSerialize( arguments.pill ) & ", " &
+		jsonSerialize( arguments.headline ) & ", " &
+		jsonSerialize( arguments.sub ) & ")"
+	)
+}
+
+function moveCursor( required any page, required string selector, boolean click = false ) {
+	arguments.page.evaluate(
+		"() => window.demoControl.moveCursorTo(" & jsonSerialize( arguments.selector ) & ", " & ( arguments.click ? "true" : "false" ) & ")"
+	)
+}
+
+function hasCooldownFor( required string serviceName ) {
+	try {
+		var res = http( pilotboxUrl & "/api/rebalance/cooldowns" )
+			.get()
+			.header( "X-API-Key", apiToken )
+			.asJSON()
+			.send()
+		if ( isStruct( res ) && res.keyExists( "data" ) && isArray( res.data ) ) {
+			for ( var item in res.data ) {
+				if ( ( item.service ?: "" ) == arguments.serviceName && ( item.active ?: false ) ) {
+					return true
+				}
+			}
+		}
+	} catch ( any e ) {}
+	return false
+}
+
+// Pre-synthesize punchy narration lines
+vIntro = synthVoice( "Meet PilotBox. Automated Docker Swarm healing for ColdBox and BoxLang." )
+vSetup = synthVoice( "Install with box install pilotbox, or pull the container." )
+vModes = synthVoice( "Pick scheduled checks every fifteen seconds, API mode for webhooks, or both." )
+vAlert = synthVoice( "Watch it live. api-gateway spikes past sixty-five percent and Grafana fires the webhook." )
+vHeal  = synthVoice( "PilotBox skips excluded redis, updates api-gateway via Portainer, and locks a sixty-minute cooldown." )
+vApi1  = synthVoice( "Or drive it over HTTP. Query cooldowns or scan the cluster." )
+vApi2  = synthVoice( "Target a node—api-gateway is skipped while worker-jobs rebalances live—or trigger async Grafana alerts." )
+vOutro = synthVoice( "PilotBox. Keep your Swarm balanced." )
+
+// Reset cluster state before rolling camera
+http( studioUrl & "/api/live/reset" ).post().send()
+
+pw   = playwright( { headless : true, slowMo : 30 } )
+ctx  = pw.newContext( {
+	viewport       : viewport,
+	contextOptions : { recordVideoSize : viewport },
+	artifacts      : { directory : outDir, video : "on" }
+} )
+page = ctx.newPage()
+cues = []
+
+try {
+	t0 = getTickCount()
+
+	// 1. INTRO CARD (~4.4s)
+	page.visit( studioUrl & "/?scene=intro" )
+	page.wait( 250 )
+	cues.append( { startSec : ( getTickCount() - t0 ) / 1000.0, audio : vIntro } )
+	page.wait( int( vIntro.getDurationSeconds() * 1000 ) + 200 )
+
+	// 2. SETUP & EXECUTION MODES (~9.8s)
+	page.visit( studioUrl & "/?scene=setup" )
+	page.wait( 350 )
+
+	page.evaluate( "() => window.demoControl.setSetupStep(1, 'scheduled')" )
+	setLowerThird( page, "Install", "Install in seconds.", "box install pilotbox  ·  docker pull ortussolutions/pilotbox" )
+	moveCursor( page, "##card-cmdbox", true )
+	cues.append( { startSec : ( getTickCount() - t0 ) / 1000.0, audio : vSetup } )
+	page.wait( int( vSetup.getDurationSeconds() * 520 ) )
+	page.evaluate( "() => window.demoControl.setSetupStep(2, 'scheduled')" )
+	moveCursor( page, "##card-docker", true )
+	page.wait( int( vSetup.getDurationSeconds() * 480 ) + 200 )
+
+	// Trigger memory spike right as we sweep Modes so Grafana is actively climbing on entry!
+	http( studioUrl & "/api/live/spike" ).post().send()
+
+	page.evaluate( "() => window.demoControl.setSetupStep(3, 'scheduled')" )
+	setLowerThird( page, "Modes", "Three execution modes.", "scheduled (15s)  ·  api (webhooks)  ·  both" )
+	moveCursor( page, "##mode-scheduled", true )
+	cues.append( { startSec : ( getTickCount() - t0 ) / 1000.0, audio : vModes } )
+	page.wait( 1200 )
+	page.evaluate( "() => window.demoControl.setSetupStep(3, 'api')" )
+	moveCursor( page, "##mode-api", true )
+	page.wait( 1200 )
+	page.evaluate( "() => window.demoControl.setSetupStep(3, 'both')" )
+	moveCursor( page, "##mode-both", true )
+	remModes = int( vModes.getDurationSeconds() * 1000 ) - 2400
+	if ( remModes > 0 ) page.wait( remModes )
+	page.wait( 200 )
+
+	// 3. LIVE GRAFANA ALERT -> PORTAINER -> PILOTBOX SPLIT VIEW (~18s)
+	page.visit( studioUrl & "/?scene=grafana" )
+	page.evaluate( "() => window.demoControl.hideCursor()" )
+	page.wait( 400 )
+
+	setLowerThird( page, "Real-time Split View", "Alert fires. Swarm heals.", "api-gateway crosses 65%  ->  Grafana webhook triggers PilotBox" )
+	moveCursor( page, "##card-grafana", false )
+	cues.append( { startSec : ( getTickCount() - t0 ) / 1000.0, audio : vAlert } )
+	page.wait( int( vAlert.getDurationSeconds() * 1000 ) + 200 )
+	page.evaluate( "() => window.demoControl.setGrafanaState('firing')" )
+	moveCursor( page, "##card-webhook", true )
+
+	for ( i = 1; i <= 25; i++ ) {
+		page.wait( 800 )
+		if ( hasCooldownFor( "api-gateway" ) ) {
+			break
+		}
+	}
+
+	page.evaluate( "() => window.demoControl.setGrafanaState('resolved')" )
+	setLowerThird( page, "Swarm Updated", "60-min cooldown locked.", "Portainer restarted api-gateway  ·  redis untouched" )
+	moveCursor( page, "##card-cooldowns", true )
+	cues.append( { startSec : ( getTickCount() - t0 ) / 1000.0, audio : vHeal } )
+	page.wait( int( vHeal.getDurationSeconds() * 1000 ) + 900 )
+
+	// 4. FAST LIVE HTTP API REQUESTS (~14s)
+	page.visit( studioUrl & "/?scene=api" )
+	page.wait( 350 )
+
+	setLowerThird( page, "HTTP API", "Every API call, live.", "X-API-Key & Bearer auth  ·  JSON responses in real time" )
+	moveCursor( page, "##tab-cooldowns", true )
+	page.evaluate( "() => window.demoControl.runApiPreset('cooldowns')" )
+	cues.append( { startSec : ( getTickCount() - t0 ) / 1000.0, audio : vApi1 } )
+	page.wait( int( vApi1.getDurationSeconds() * 500 ) )
+	moveCursor( page, "##tab-check", true )
+	page.evaluate( "() => window.demoControl.runApiPreset('check')" )
+	page.wait( int( vApi1.getDurationSeconds() * 500 ) + 250 )
+
+	setLowerThird( page, "Cooldown Protection", "Smart fallback selection.", "api-gateway skipped in cooldown  ->  worker-jobs rebalanced" )
+	moveCursor( page, "##tab-rebalance", true )
+	page.evaluate( "() => window.demoControl.runApiPreset('rebalance')" )
+	cues.append( { startSec : ( getTickCount() - t0 ) / 1000.0, audio : vApi2 } )
+	page.wait( int( vApi2.getDurationSeconds() * 550 ) )
+	moveCursor( page, "##tab-grafana", true )
+	page.evaluate( "() => window.demoControl.runApiPreset('grafana')" )
+	page.wait( int( vApi2.getDurationSeconds() * 450 ) + 350 )
+
+	// 5. OUTRO CARD (~3.2s)
+	page.evaluate( "() => window.demoControl.hideCursor()" )
+	page.visit( studioUrl & "/?scene=outro" )
+	page.wait( 250 )
+	cues.append( { startSec : ( getTickCount() - t0 ) / 1000.0, audio : vOutro } )
+	page.wait( int( vOutro.getDurationSeconds() * 1000 ) + 900 )
+} finally {
+	kept = ctx.close()
+	pw.close()
+}
+
+if ( !arrayLen( kept.videos ) ) {
+	throw( "No Playwright video was captured." )
+}
+
+rawVideoPath = kept.videos[ 1 ]
+totalSec     = videoInfo( rawVideoPath ).seconds
+println( "[video] Captured raw trailer: " & numberFormat( totalSec, "0.00" ) & "s" )
+
+music = buildUpbeatMusic( totalSec )
+mixTl = audioTimeline( bpm = 118, beatsPerBar = 4, sampleRate = sr, channels = 2 )
+audioAdd( timeline = mixTl, sound = music, at = 0, track = "music", gainDb = -5 )
+for ( cue in cues ) {
+	audioAdd( timeline = mixTl, sound = cue.audio, at = cue.startSec, track = "voice", gainDb = 0 )
+}
+audioTrackGain( mixTl, "music", -7 )
+audioDuck( mixTl, "music", "voice", -10 )
+
+rendered = audioTrim( audioRender( timeline = mixTl, tail = 0 ), 0, totalSec )
+if ( rendered.getDurationSeconds() < totalSec ) {
+	rendered = audioConcat( [ rendered, audioSilence( seconds = totalSec - rendered.getDurationSeconds(), channels = 2, sampleRate = sr ) ] )
+}
+rendered = audioFade( rendered, 0.05, 1.0, "smooth" )
+mastered = audioMaster( audio = rendered, target = "streaming", truePeakDb = -1.0 )
+
+webmOut = outDir & "/pilotbox-trailer.webm"
+if ( fileExists( webmOut ) ) fileDelete( webmOut )
+audioMux( video = rawVideoPath, audio = mastered, output = webmOut )
+println( "[mux] Wrote trailer webm: " & webmOut )
+
+if ( fileExists( rawVideoPath ) && rawVideoPath != webmOut ) {
+	fileDelete( rawVideoPath )
+}

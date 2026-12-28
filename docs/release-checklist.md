@@ -68,11 +68,11 @@ docker compose -f docker-compose.test.yml up -d
 PilotBox uses GitHub Actions workflows mirrored from `ortus-boxlang/BoxLang`:
 
 - **Pull Requests (`.github/workflows/pr.yml`)**: Runs BoxLang formatting checks (`boxlang format --check --source app/,tests/specs/`) and the TestBox suite on PRs targeting `development` or `main`.
-- **Development Snapshots (`.github/workflows/snapshot.yml`)**: On push to `development`, auto-formats BoxLang source (`boxlang format`), runs tests, builds the distribution package (`Build.bx`), pushes the `:snapshot` GHCR container image, and publishes snapshot builds when `FORGEBOX_API_TOKEN` is configured.
+- **Development Snapshots (`.github/workflows/snapshot.yml`)**: On push to `development`, auto-formats BoxLang source (`boxlang format`), runs tests, builds the distribution package (`Build.bx`), pushes `:snapshot` container images to Docker Hub (`ortussolutions/pilotbox`, when `DOCKER_USERNAME`/`DOCKER_PASSWORD` are set) and GHCR, and publishes snapshot builds when `FORGEBOX_API_TOKEN` is configured.
 - **Production Releases (`.github/workflows/release.yml`)**: On push to `main`:
   1. Populates empty `## [Unreleased]` entries in `changelog.md` from Conventional Commits (`cliff.toml` / `git-cliff`).
   2. Finalizes `changelog.md` under `## [v<VERSION>]` (`keep-a-changelog-new-release` + `markdownlint`), commits `changelog.md`, and tags `v<VERSION>`.
-  3. Builds the distribution package, pushes `:latest` and versioned GHCR container images, publishes to ForgeBox (if `FORGEBOX_API_TOKEN` is set), and creates the GitHub Release with release artifacts.
+  3. Builds the distribution package, pushes `:latest` and versioned container images to Docker Hub (`ortussolutions/pilotbox`) and GHCR, publishes to ForgeBox (if `FORGEBOX_API_TOKEN` is set), and creates the GitHub Release with release artifacts.
   4. Runs `prep_next_release` on `development` to sync the finalized `changelog.md` and bump `box.json` SemVer (`major` on breaking changes, `minor` on `feat:`, otherwise `patch`).
 
 ### Manual ForgeBox Publish (Fallback)

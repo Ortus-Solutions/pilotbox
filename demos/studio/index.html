@@ -1,0 +1,783 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>PilotBox Demo Studio</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root {
+      --bg: #060d1b;
+      --panel: #0d1526;
+      --border: #1e293b;
+      --accent: #38bdf8;
+      --teal: #2dd4bf;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --code-bg: #030712;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background:
+        radial-gradient(circle at 82% 12%, rgba(56, 189, 248, 0.14), transparent 42%),
+        radial-gradient(circle at 12% 88%, rgba(45, 212, 191, 0.12), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    header {
+      height: 46px;
+      padding: 0 20px;
+      background: rgba(10, 17, 32, 0.92);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 15px; }
+    .brand-badge {
+      background: linear-gradient(135deg, #2dd4bf, #38bdf8);
+      color: #042f2e;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .scene-title { color: #cbd5e1; font-size: 13px; font-weight: 600; }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(34, 197, 94, 0.14);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+    .split {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 52% 48%;
+      gap: 12px;
+      padding: 12px 18px 18px 18px;
+      min-height: 0;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .pane { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+    .card {
+      background: rgba(13, 21, 38, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      transition: border-color 0.25s, box-shadow 0.25s, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      min-height: 0;
+    }
+    .card.highlight {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45), 0 10px 28px rgba(14, 165, 233, 0.24);
+      transform: scale(1.012);
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .badge-info { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .badge-ok { background: rgba(34, 197, 94, 0.16); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4); }
+    .badge-warn { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .badge-fire { background: rgba(239, 68, 68, 0.24); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.65); }
+    .badge-muted { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
+
+    pre, code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; line-height: 1.45; }
+    pre.code-block {
+      background: var(--code-bg);
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 9px 11px;
+      color: #e2e8f0;
+      overflow: hidden;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .modes-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .mode-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 11.5px;
+      transition: border-color 0.25s, background 0.25s, transform 0.25s;
+    }
+    .mode-box.active {
+      border-color: var(--teal);
+      background: rgba(45, 212, 191, 0.12);
+      transform: translateY(-2px);
+    }
+    .mode-box .m-name { font-weight: 700; color: #38bdf8; margin-bottom: 3px; font-family: monospace; font-size: 12.5px; }
+    .mode-box .m-desc { color: #cbd5e1; line-height: 1.35; }
+    .mode-box .m-api { color: #94a3b8; font-family: monospace; font-size: 10.5px; margin-top: 5px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #1e293b; }
+    th { color: #94a3b8; font-weight: 600; font-size: 11px; text-transform: uppercase; }
+    td { color: #e2e8f0; }
+
+    .logs-box {
+      background: var(--code-bg);
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.42;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .log-line { padding: 1px 0; color: #94a3b8; }
+    .log-line.hi-api { color: #38bdf8; font-weight: 600; }
+    .log-line.hi-ok { color: #4ade80; font-weight: 600; }
+    .log-line.hi-skip { color: #fbbf24; }
+    .log-line.hi-err { color: #f87171; }
+
+    iframe.grafana-frame { width: 100%; height: 100%; border: 0; border-radius: 8px; background: #0b1120; }
+
+    .api-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .api-tab {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 11.5px;
+      font-family: monospace;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .api-tab.active { background: rgba(56, 189, 248, 0.16); border-color: var(--accent); color: #38bdf8; font-weight: 700; }
+
+    /* Intro / Outro Hero Cards (BxLens style) */
+    .hero-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 40px;
+      animation: heroFadeIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes heroFadeIn {
+      from { opacity: 0; transform: scale(0.95) translateY(10px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .hero-logo-row { display: flex; align-items: center; gap: 18px; margin-bottom: 14px; }
+    .hero-icon {
+      width: 78px;
+      height: 78px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, rgba(45, 212, 191, 0.2), rgba(56, 189, 248, 0.2));
+      border: 2px solid rgba(56, 189, 248, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 36px rgba(56, 189, 248, 0.3);
+    }
+    .hero-wordmark { font-size: 72px; font-weight: 900; letter-spacing: -2px; line-height: 1; }
+    .hero-wordmark .accent {
+      background: linear-gradient(90deg, #2dd4bf, #38bdf8, #3b82f6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero-kicker {
+      font-size: 16px;
+      letter-spacing: 5px;
+      text-transform: uppercase;
+      color: #cbd5e1;
+      font-weight: 500;
+      margin-bottom: 24px;
+    }
+    .hero-sub { font-size: 26px; color: #f1f5f9; font-weight: 500; max-width: 760px; line-height: 1.35; }
+    .hero-cmd {
+      margin-top: 28px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 10px;
+      padding: 12px 24px;
+      font-family: monospace;
+      font-size: 18px;
+      color: #7dd3fc;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+    }
+
+    /* BxLens-style Kinetic Lower-Third Scrim & Typography */
+    .lower-third-scrim {
+      position: fixed;
+      left: 0;
+      width: 68%;
+      bottom: 0;
+      height: 190px;
+      background: radial-gradient(ellipse at 18% 92%, rgba(6, 13, 27, 0.94) 0%, rgba(6, 13, 27, 0.72) 48%, transparent 78%);
+      pointer-events: none;
+      z-index: 90;
+      transition: opacity 0.3s ease;
+    }
+    .lower-third {
+      position: fixed;
+      left: 34px;
+      bottom: 22px;
+      z-index: 95;
+      pointer-events: none;
+      max-width: 82%;
+      transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .lower-third.hidden { opacity: 0; transform: translateY(12px); }
+    .lt-bar {
+      width: 54px;
+      height: 4px;
+      border-radius: 4px;
+      background: linear-gradient(90deg, #2dd4bf, #38bdf8);
+      margin-bottom: 10px;
+    }
+    .lt-pill {
+      display: inline-block;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 12.5px;
+      font-weight: 800;
+      padding: 3px 11px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+      letter-spacing: 0.2px;
+    }
+    .lt-headline {
+      font-size: 40px;
+      font-weight: 900;
+      line-height: 1.08;
+      letter-spacing: -0.8px;
+      color: #ffffff;
+      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
+    }
+    .lt-sub {
+      margin-top: 6px;
+      font-size: 18px;
+      font-weight: 500;
+      color: #cbd5e1;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Animated Cyan Cursor Ring + Ripple */
+    #demo-cursor {
+      position: fixed;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.92);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.95);
+      pointer-events: none;
+      z-index: 200;
+      transform: translate(-50%, -50%);
+      transition: left 0.48s cubic-bezier(0.22, 1, 0.36, 1), top 0.48s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s;
+      opacity: 0;
+    }
+    #demo-ripple {
+      position: fixed;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2.5px solid #2dd4bf;
+      pointer-events: none;
+      z-index: 199;
+      transform: translate(-50%, -50%) scale(1);
+      opacity: 0;
+    }
+    #demo-ripple.ping {
+      animation: rippleAnim 0.55s ease-out forwards;
+    }
+    @keyframes rippleAnim {
+      0%   { opacity: 0.95; transform: translate(-50%, -50%) scale(1); }
+      100% { opacity: 0;    transform: translate(-50%, -50%) scale(2.8); }
+    }
+  </style>
+</head>
+<body>
+  <header id="top-header">
+    <div class="brand">
+      <span class="brand-badge">PilotBox</span>
+      <span id="header-title" class="scene-title">Docker Swarm Auto-Rebalancing</span>
+    </div>
+    <div class="status-pill">
+      <span class="dot"></span>
+      <span id="health-pill">PilotBox: Ok! · Portainer + Prometheus + Grafana Connected</span>
+    </div>
+  </header>
+
+  <main id="app" class="split"></main>
+
+  <div id="lt-scrim" class="lower-third-scrim"></div>
+  <div id="lower-third" class="lower-third hidden">
+    <div class="lt-bar"></div>
+    <div id="lt-pill" class="lt-pill">PilotBox</div>
+    <div id="lt-headline" class="lt-headline"></div>
+    <div id="lt-sub" class="lt-sub"></div>
+  </div>
+
+  <div id="demo-cursor"></div>
+  <div id="demo-ripple"></div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const scene = params.get("scene") || "setup";
+
+    let activeSetupStep = 1;
+    let activeModeCard = "scheduled";
+    let activeApiKey = "cooldowns";
+    let lastApiResult = null;
+
+    window.demoControl = {
+      setLowerThird(pill, headline, sub) {
+        const el = document.getElementById("lower-third");
+        const scrim = document.getElementById("lt-scrim");
+        if (!headline) {
+          el.classList.add("hidden");
+          scrim.style.opacity = "0";
+          return;
+        }
+        document.getElementById("lt-pill").textContent = pill || "PilotBox";
+        document.getElementById("lt-pill").style.display = pill ? "inline-block" : "none";
+        document.getElementById("lt-headline").textContent = headline;
+        document.getElementById("lt-sub").textContent = sub || "";
+        scrim.style.opacity = "1";
+        el.classList.remove("hidden");
+      },
+      moveCursorTo(selector, doClick = false) {
+        const target = document.querySelector(selector);
+        const cur = document.getElementById("demo-cursor");
+        const rip = document.getElementById("demo-ripple");
+        if (!target || !cur) return;
+        const rect = target.getBoundingClientRect();
+        const x = rect.left + Math.min(rect.width * 0.6, rect.width - 24);
+        const y = rect.top + rect.height * 0.5;
+        cur.style.opacity = "1";
+        cur.style.left = x + "px";
+        cur.style.top = y + "px";
+        if (doClick && rip) {
+          setTimeout(() => {
+            rip.style.left = x + "px";
+            rip.style.top = y + "px";
+            rip.classList.remove("ping");
+            void rip.offsetWidth;
+            rip.classList.add("ping");
+          }, 360);
+        }
+      },
+      hideCursor() {
+        const cur = document.getElementById("demo-cursor");
+        if (cur) cur.style.opacity = "0";
+      },
+      setSetupStep(step, modeName) {
+        activeSetupStep = step;
+        if (modeName) activeModeCard = modeName;
+        renderSceneStatic();
+      },
+      setGrafanaState(state) {
+        const badge = document.getElementById("webhook-state-badge");
+        if (!badge) return;
+        if (state === "firing") {
+          badge.className = "badge badge-fire";
+          badge.textContent = "FIRING -> POST /api/rebalance/grafana (202 Accepted)";
+        } else if (state === "resolved") {
+          badge.className = "badge badge-ok";
+          badge.textContent = "Resolved -> Service Rebalanced & Cooldown Active";
+        } else {
+          badge.className = "badge badge-ok";
+          badge.textContent = "Normal -> Monitoring ortus-hp (< 65%)";
+        }
+      },
+      async runApiPreset(key) {
+        activeApiKey = key;
+        renderApiLeft();
+        const preset = API_PRESETS[key];
+        const res = await fetch("/api/live/proxy", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            method: preset.method,
+            path: preset.path,
+            headers: preset.headers,
+            body: preset.body || null
+          })
+        });
+        lastApiResult = await res.json();
+        renderApiResponse();
+        await pollLiveState();
+      }
+    };
+
+    const API_PRESETS = {
+      cooldowns: {
+        id: "tab-cooldowns",
+        label: "GET /cooldowns",
+        method: "GET",
+        path: "/api/rebalance/cooldowns",
+        headers: { "X-API-Key": "demo-api-token" },
+        curl: `curl -sS -H "X-API-Key: demo-api-token" \\\n  http://127.0.0.1:8080/api/rebalance/cooldowns`
+      },
+      check: {
+        id: "tab-check",
+        label: "POST /check",
+        method: "POST",
+        path: "/api/rebalance/check",
+        headers: { "X-API-Key": "demo-api-token", "Content-Type": "application/json" },
+        body: { async: false },
+        curl: `curl -sS -X POST -H "X-API-Key: demo-api-token" \\\n  -H "Content-Type: application/json" -d '{"async":false}' \\\n  http://127.0.0.1:8080/api/rebalance/check`
+      },
+      rebalance: {
+        id: "tab-rebalance",
+        label: "POST /rebalance",
+        method: "POST",
+        path: "/api/rebalance",
+        headers: { "X-API-Key": "demo-api-token", "Content-Type": "application/json" },
+        body: { instance: "ortus-hp" },
+        curl: `curl -sS -X POST -H "X-API-Key: demo-api-token" \\\n  -H "Content-Type: application/json" -d '{"instance":"ortus-hp"}' \\\n  http://127.0.0.1:8080/api/rebalance`
+      },
+      grafana: {
+        id: "tab-grafana",
+        label: "POST /grafana",
+        method: "POST",
+        path: "/api/rebalance/grafana",
+        headers: { "Authorization": "Bearer demo-grafana-token", "Content-Type": "application/json" },
+        body: {
+          status: "firing",
+          alerts: [{ status: "firing", labels: { alertname: "Swarm Node High Memory", instance: "ortus-hp" } }]
+        },
+        curl: `curl -sS -X POST -H "Authorization: Bearer demo-grafana-token" \\\n  -H "Content-Type: application/json" \\\n  -d '{"status":"firing","alerts":[{"labels":{"instance":"ortus-hp"}}]}' \\\n  http://127.0.0.1:8080/api/rebalance/grafana`
+      }
+    };
+
+    function renderSceneStatic() {
+      const app = document.getElementById("app");
+      const header = document.getElementById("top-header");
+      const title = document.getElementById("header-title");
+
+      if (scene === "intro" || scene === "outro") {
+        header.style.display = "none";
+        app.className = "hero-screen";
+        window.demoControl.setLowerThird("", "", "");
+        const isOutro = scene === "outro";
+        app.innerHTML = `
+          <div class="hero-logo-row">
+            <div class="hero-icon">
+              <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                <path d="M2 17l10 5 10-5"/>
+                <path d="M2 12l10 5 10-5"/>
+              </svg>
+            </div>
+            <div class="hero-wordmark">Pilot<span class="accent">Box</span></div>
+          </div>
+          <div class="hero-kicker">Monitor &nbsp;|&nbsp; Detect &nbsp;|&nbsp; Rebalance</div>
+          <div class="hero-sub">
+            ${isOutro
+              ? "Automated Docker Swarm healing. Zero manual restarts."
+              : "See overloaded Swarm nodes. Rebalance services automatically."}
+          </div>
+          <div class="hero-cmd">${isOutro ? "box install pilotbox  ·  docker pull ortussolutions/pilotbox" : "ColdBox · BoxLang · Prometheus · Portainer · Grafana"}</div>
+        `;
+        return;
+      }
+
+      header.style.display = "flex";
+      app.className = "split";
+
+      if (scene === "setup") {
+        title.textContent = "Installation, Configuration & Execution Modes";
+        app.innerHTML = `
+          <div class="pane">
+            <div id="card-cmdbox" class="card ${activeSetupStep === 1 ? "highlight" : ""}">
+              <div class="card-header">
+                <span>Option A — CommandBox</span>
+                <span class="badge badge-info">boxlang / commandbox</span>
+              </div>
+              <pre class="code-block">box install pilotbox
+cp .env.example .env
+box server start</pre>
+            </div>
+
+            <div id="card-docker" class="card ${activeSetupStep === 2 ? "highlight" : ""}">
+              <div class="card-header">
+                <span>Option B — Containers &amp; Docker Swarm</span>
+                <span class="badge badge-info">docker / compose / swarm</span>
+              </div>
+              <pre class="code-block">docker pull ortussolutions/pilotbox
+docker compose up -d
+docker stack deploy -c docker-compose.swarm.yml pilotbox</pre>
+            </div>
+
+            <div id="card-modes" class="card ${activeSetupStep === 3 ? "highlight" : ""}" style="flex:1;">
+              <div class="card-header">
+                <span>Execution Modes (REBALANCE_MODE)</span>
+                <span class="badge badge-ok">.env Configuration</span>
+              </div>
+              <div class="modes-grid">
+                <div id="mode-scheduled" class="mode-box ${activeModeCard === "scheduled" ? "active" : ""}">
+                  <div class="m-name">scheduled</div>
+                  <div class="m-desc">Polls Prometheus every <b>15s</b> automatically.</div>
+                  <div class="m-api">Internal timer only</div>
+                </div>
+                <div id="mode-api" class="mode-box ${activeModeCard === "api" ? "active" : ""}">
+                  <div class="m-name">api</div>
+                  <div class="m-desc">Grafana webhooks &amp; HTTP triggers.</div>
+                  <div class="m-api">/rebalance · /check · /grafana</div>
+                </div>
+                <div id="mode-both" class="mode-box ${activeModeCard === "both" ? "active" : ""}">
+                  <div class="m-name">both</div>
+                  <div class="m-desc">Scheduler + live webhooks together.</div>
+                  <div class="m-api">Full automation</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pane">
+            <div class="card">
+              <div class="card-header">
+                <span>Live PilotBox Instance</span>
+                <span class="badge badge-ok">GET /healthcheck -&gt; 200 Ok!</span>
+              </div>
+              <table>
+                <tbody>
+                  <tr><th>Prometheus</th><td><code>http://127.0.0.1:9090/api/v1/query</code></td></tr>
+                  <tr><th>Portainer</th><td><code>http://127.0.0.1:9000</code> (ID: <code>1</code> · Configured)</td></tr>
+                  <tr><th>Threshold</th><td><code>65%</code> · Excluded: <code>redis</code> · Cooldown: <code>60m</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="card" style="flex:1;">
+              <div class="card-header">
+                <span>Live Swarm Services (Portainer)</span>
+                <span class="badge badge-muted">demo-swarm</span>
+              </div>
+              <table>
+                <thead><tr><th>Service</th><th>Replicas</th><th>State</th><th>Last Update</th></tr></thead>
+                <tbody id="services-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      } else if (scene === "grafana") {
+        title.textContent = "Live Grafana Alert -> PilotBox Webhook -> Swarm Rebalance";
+        app.innerHTML = `
+          <div class="pane">
+            <div id="card-grafana" class="card highlight" style="flex:1; padding:7px;">
+              <div class="card-header" style="padding: 2px 6px;">
+                <span>Left: Live Grafana Telemetry &amp; Alert Rule</span>
+                <span class="badge badge-info">refresh: 2s · threshold: 65%</span>
+              </div>
+              <iframe
+                class="grafana-frame"
+                src="http://127.0.0.1:3000/d/pilotbox-swarm-demo/pilotbox-docker-swarm-rebalancing?orgId=1&refresh=2s&from=now-5m&to=now&kiosk"
+              ></iframe>
+            </div>
+
+            <div id="card-webhook" class="card">
+              <div class="card-header">
+                <span>Grafana Webhook Contact Point</span>
+                <span id="webhook-state-badge" class="badge badge-ok">Normal -&gt; Monitoring ortus-hp (&lt; 65%)</span>
+              </div>
+              <pre class="code-block">POST /api/rebalance/grafana  |  Authorization: Bearer &lt;GRAFANA_WEBHOOK_TOKEN&gt;</pre>
+            </div>
+          </div>
+
+          <div class="pane">
+            <div id="card-logs" class="card" style="flex:1.1;">
+              <div class="card-header">
+                <span>Right: Live PilotBox Server Logs</span>
+                <span class="badge badge-info">real-time stream</span>
+              </div>
+              <div id="logs-box" class="logs-box"></div>
+            </div>
+
+            <div id="card-services" class="card">
+              <div class="card-header">
+                <span>Portainer Swarm Services (Live)</span>
+                <span class="badge badge-muted">redis excluded</span>
+              </div>
+              <table>
+                <thead><tr><th>Service</th><th>Replicas</th><th>State</th><th>Last Update</th></tr></thead>
+                <tbody id="services-tbody"></tbody>
+              </table>
+            </div>
+
+            <div id="card-cooldowns" class="card">
+              <div class="card-header">
+                <span>PilotBox Rebalance Cooldowns (Live)</span>
+                <span class="badge badge-ok">60 min protection</span>
+              </div>
+              <table>
+                <thead><tr><th>Service</th><th>Last Update</th><th>Expires</th><th>Status</th></tr></thead>
+                <tbody id="cooldowns-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      } else {
+        title.textContent = "PilotBox HTTP API Requests in Real Time";
+        app.innerHTML = `
+          <div class="pane">
+            <div id="card-api" class="card highlight" style="flex:1;">
+              <div class="card-header">
+                <span>Left: HTTP Request &amp; Live JSON Response</span>
+                <span id="api-status-badge" class="badge badge-info">Ready</span>
+              </div>
+              <div id="api-tabs" class="api-tabs"></div>
+              <pre id="api-curl" class="code-block"></pre>
+              <pre id="api-response" class="code-block" style="flex:1;overflow-y:auto;"></pre>
+            </div>
+          </div>
+
+          <div class="pane">
+            <div class="card" style="flex:1.1;">
+              <div class="card-header">
+                <span>Right: Live PilotBox Server Logs</span>
+                <span class="badge badge-info">real-time stream</span>
+              </div>
+              <div id="logs-box" class="logs-box"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <span>PilotBox Rebalance Cooldowns (Live)</span>
+                <span class="badge badge-ok">Updated immediately</span>
+              </div>
+              <table>
+                <thead><tr><th>Service</th><th>Last Update</th><th>Expires</th><th>Status</th></tr></thead>
+                <tbody id="cooldowns-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        `;
+        renderApiLeft();
+        renderApiResponse();
+      }
+    }
+
+    function renderApiLeft() {
+      const tabsEl = document.getElementById("api-tabs");
+      const curlEl = document.getElementById("api-curl");
+      if (!tabsEl || !curlEl) return;
+      tabsEl.innerHTML = Object.entries(API_PRESETS).map(([k, p]) =>
+        `<button id="${p.id}" class="api-tab ${k === activeApiKey ? "active" : ""}" onclick="window.demoControl.runApiPreset('${k}')">${p.label}</button>`
+      ).join("");
+      curlEl.textContent = API_PRESETS[activeApiKey].curl;
+    }
+
+    function renderApiResponse() {
+      const respEl = document.getElementById("api-response");
+      const badgeEl = document.getElementById("api-status-badge");
+      if (!respEl || !badgeEl) return;
+      if (!lastApiResult) {
+        respEl.textContent = "// Executing request...";
+        return;
+      }
+      const st = lastApiResult.status;
+      badgeEl.className = "badge " + (st >= 200 && st < 300 ? "badge-ok" : "badge-warn");
+      badgeEl.textContent = `HTTP ${st} (${lastApiResult.durationMs} ms)`;
+      respEl.textContent = typeof lastApiResult.body === "string"
+        ? lastApiResult.body
+        : JSON.stringify(lastApiResult.body, null, 2);
+    }
+
+    async function pollLiveState() {
+      if (scene === "intro" || scene === "outro") return;
+      try {
+        const res = await fetch("/api/live/state");
+        const state = await res.json();
+
+        const servicesEl = document.getElementById("services-tbody");
+        if (servicesEl) {
+          servicesEl.innerHTML = (state.services || []).map(svc => {
+            const excluded = svc.name === "redis";
+            const stateBadge = excluded
+              ? `<span class="badge badge-muted">excluded</span>`
+              : (svc.state === "running"
+                  ? `<span class="badge badge-ok">running</span>`
+                  : `<span class="badge badge-warn">${svc.state}</span>`);
+            return `<tr>
+              <td><b>${svc.name}</b></td>
+              <td><code>${svc.replicas}</code></td>
+              <td>${stateBadge}</td>
+              <td><code>${svc.updatedAt}</code></td>
+            </tr>`;
+          }).join("");
+        }
+
+        const cdEl = document.getElementById("cooldowns-tbody");
+        if (cdEl) {
+          if (!state.cooldowns || !state.cooldowns.length) {
+            cdEl.innerHTML = `<tr><td colspan="4" style="color:#94a3b8;text-align:center;">No active cooldowns recorded yet.</td></tr>`;
+          } else {
+            cdEl.innerHTML = state.cooldowns.map(c => `<tr>
+              <td><b>${c.service}</b></td>
+              <td><code>${(c.lastRebalance || "").replace("T", " ")}</code></td>
+              <td><code>${(c.expiresAt || "").replace("T", " ")}</code></td>
+              <td><span class="badge badge-warn">${c.remainingMinutes} min remaining</span></td>
+            </tr>`).join("");
+          }
+        }
+
+        const logsEl = document.getElementById("logs-box");
+        if (logsEl) {
+          logsEl.innerHTML = (state.logs || []).map(line => {
+            let cls = "log-line";
+            if (line.includes("Updated service") || line.includes("success=true")) cls += " hi-ok";
+            else if (line.includes("Skipping")) cls += " hi-skip";
+            else if (line.includes("[api]") || line.includes("Attempting rebalance") || line.includes("Grafana")) cls += " hi-api";
+            else if (line.includes("ERROR") || line.includes("Failed")) cls += " hi-err";
+            return `<div class="${cls}">${line.replace(/</g, "&lt;")}</div>`;
+          }).join("");
+          logsEl.scrollTop = logsEl.scrollHeight;
+        }
+      } catch (e) {}
+    }
+
+    renderSceneStatic();
+    pollLiveState();
+    setInterval(pollLiveState, 900);
+  </script>
+</body>
+</html>

@@ -11,12 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Interactive demo suite (`demos/`) with `bx-playwright` + `bx-audio` trailer and Split-View walkthrough videos embedded in the static site (`docs/demos.md`, `docs/assets/videos/`)
+- Launch blog post in `docs/blog/posts/introducing-pilotbox.md` and author profile in `docs/blog/authors.yml`
 - Step-by-step Docker Swarm deployment guide (`docs/operations/docker-swarm-deployment.md`)
 - `PILOTBOX_ALLOWED_HOSTS` configuration template support in `.env.example` and `docker-compose.yml`
 - Community and open-source repository files (`CONTRIBUTING.md`, `changelog.md`, `.github/FUNDING.YML`, issue/PR templates, and `pr.yml` workflow)
 
 ### Changed
 
+- Updated `.github/workflows/release.yml` to publish `ortussolutions/pilotbox` images to Docker Hub alongside GHCR using `DOCKER_USERNAME` and `DOCKER_PASSWORD`
 - Cleaned CI/CD workflows to build and publish container images without internal deployment targets
 
 ## [1.0.0] - 2026-12-20
