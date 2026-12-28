@@ -108,11 +108,11 @@ class {
 
 			if ( !cacheService.hasCache( cacheName ) ) {
 				var properties = {
-					"host"     : redisHost,
-					"port"     : toString( val( getSystemSetting( "REDIS_PORT", 6379 ) ) ),
-					"password" : getSystemSetting( "REDIS_PASSWORD", "" ),
-					"database" : toString( val( getSystemSetting( "REDIS_DATABASE", 0 ) ) ),
-					"useSSL"   : lcase( trim( toString( getSystemSetting( "REDIS_USE_SSL", false ) ) ) ) == "true"
+					"host"    : redisHost,
+					"port"    : toString( val( getSystemSetting( "REDIS_PORT", 6379 ) ) ),
+					"password": getSystemSetting( "REDIS_PASSWORD", "" ),
+					"database": toString( val( getSystemSetting( "REDIS_DATABASE", 0 ) ) ),
+					"useSSL"  : lcase( trim( toString( getSystemSetting( "REDIS_USE_SSL", false ) ) ) ) == "true"
 						? "true"
 						: "false",
 					"keyprefix": "pilotbox",

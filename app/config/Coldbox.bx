@@ -183,9 +183,9 @@ class {
 			cbauth: { userServiceClass: "BasicAuthUserService@cbsecurity" },
 			cbsecurity: {
 				authentication: { provider: "authenticationService@cbauth", userService: "BasicAuthUserService@cbsecurity" },
-				basicAuth: { users: uiUsers },
-				csrf: { enableAutoVerifier: false, enableEndpoint: false },
-				firewall: {
+				basicAuth     : { users: uiUsers },
+				csrf          : { enableAutoVerifier: false, enableEndpoint: false },
+				firewall      : {
 					autoLoadFirewall           : true,
 					validator                  : "CBAuthValidator@cbsecurity",
 					handlerAnnotationSecurity  : true,
