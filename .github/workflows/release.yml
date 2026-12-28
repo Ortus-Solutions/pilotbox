@@ -41,10 +41,6 @@ on:
         default: false
         type: boolean
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 env:
   PROJECT_NAME: "pilotbox"
   SNAPSHOT: ${{ inputs.snapshot || false }}
@@ -54,7 +50,7 @@ jobs:
   # Tests gate the build unless already executed by caller or explicitly skipped.
   #############################################
   tests:
-    if: ${{ inputs.skip_tests != true && !contains(github.event.head_commit.message, '[skip ci]') }}
+    if: ${{ inputs.skip_tests != true && !contains(github.event.head_commit.message || '', '[skip ci]') }}
     uses: ./.github/workflows/tests.yml
     permissions:
       contents: read
@@ -66,7 +62,7 @@ jobs:
   build:
     name: Build & Publish Release
     needs: tests
-    if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[skip ci]') && (needs.tests.result == 'success' || needs.tests.result == 'skipped') }}
+    if: ${{ !cancelled() && !contains(github.event.head_commit.message || '', '[skip ci]') && (needs.tests.result == 'success' || needs.tests.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       checks: write
@@ -289,7 +285,7 @@ jobs:
   #############################################
   prep_next_release:
     name: Prep Next Release
-    if: ${{ inputs.snapshot != true && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip ci]') }}
+    if: ${{ inputs.snapshot != true && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message || '', '[skip ci]') }}
     needs: build
     runs-on: ubuntu-latest
     permissions:
