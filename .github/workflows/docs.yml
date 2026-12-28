@@ -46,13 +46,15 @@ jobs:
 
       - name: Build Documentation Site
         run: |
+          BASE_URL="${{ steps.pages.outputs.base_url }}"
+          BASE_URL="${BASE_URL%/}/"
           bxSites coldbox --appRoot=app
           bxSites docbox \
             --mappings:models=app/models \
             --projectTitle="PilotBox API" \
             --pagePathPrefix=api/docbox \
             --tags=api,docbox
-          bxSites build --baseURL="${{ steps.pages.outputs.base_url }}/"
+          bxSites build --baseURL="${BASE_URL}"
 
       - name: Audit Built Site
         run: bxSites audit
