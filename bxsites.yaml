@@ -1,6 +1,6 @@
 name: "PilotBox"
 description: "Automated Docker Swarm service rebalancing for ColdBox & BoxLang using Prometheus, Grafana webhooks, and Portainer."
-baseURL: "/"
+baseURL: "https://pilotbox.ortusbooks.com/"
 source: docs
 theme:
     name: bootstrap
